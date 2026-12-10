@@ -1,0 +1,2567 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniMax-H3 全链路架构与 Shape 变化</title>
+<style>
+  :root{
+    --ink:#0e1520; --muted:#5c6a78; --faint:#8794a3; --line:#e3e8ef; --bg:#f5f7fa; --card:#fff;
+    --blue:#2f6fed; --blue-t:#eef3ff; --blue-b:#cfdeff;
+    --orange:#cf6a17; --orange-t:#fff4e9; --orange-b:#f5d8bb;
+    --green:#0d9673; --green-t:#e8f8f2; --green-b:#bfe8db;
+    --violet:#7554e8; --violet-t:#f3efff; --violet-b:#dbd0ff;
+    --amber:#9a6400; --amber-t:#fff8e6; --amber-b:#f2e0ae;
+    --r:14px;
+    --mono:"Cascadia Mono","JetBrains Mono",Consolas,ui-monospace,SFMono-Regular,monospace;
+    --sans:"Segoe UI",system-ui,-apple-system,"Microsoft YaHei UI","PingFang SC","Hiragino Sans GB",sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:
+      radial-gradient(1200px 500px at 15% -10%, #eef3fb 0%, transparent 70%),
+      radial-gradient(900px 400px at 100% 0%, #fdf1e6 0%, transparent 65%),
+      var(--bg);
+    color:var(--ink);font:14px/1.65 var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  code,.mono{font-family:var(--mono);font-variant-ligatures:none}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:18px;
+    padding:12px 22px;background:rgba(255,255,255,.86);backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo{
+    width:34px;height:34px;border-radius:10px;flex:none;
+    background:linear-gradient(140deg,#2f6fed,#7554e8 55%,#cf6a17);
+    box-shadow:0 6px 16px rgba(47,111,237,.25);
+  }
+  .brand h1{font-size:15.5px;margin:0;letter-spacing:.2px;white-space:nowrap}
+  .brand p{margin:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tabs{display:flex;gap:6px;margin-left:auto;background:#eef1f6;padding:4px;border-radius:11px}
+  .tabs button{
+    border:0;background:transparent;color:var(--muted);font:600 12.5px/1 var(--sans);
+    padding:8px 12px;border-radius:8px;cursor:pointer;transition:.16s;
+  }
+  .tabs button:hover{color:var(--ink)}
+  .tabs button[aria-pressed="true"]{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.12)}
+  .tabs button small{display:block;font-weight:500;font-size:10px;color:var(--faint);letter-spacing:.3px}
+  .actions{display:flex;gap:8px}
+  .btn{
+    border:1px solid var(--line);background:#fff;color:var(--ink);font:600 12px/1 var(--sans);
+    padding:9px 11px;border-radius:9px;cursor:pointer;transition:.16s;white-space:nowrap;
+  }
+  .btn:hover{border-color:#c9d3e0;box-shadow:0 2px 8px rgba(16,24,40,.06)}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:326px minmax(0,1fr);gap:22px;padding:22px;max-width:1660px;margin:0 auto;align-items:start}
+  aside{position:sticky;top:76px;display:flex;flex-direction:column;gap:14px;max-height:calc(100vh - 96px);overflow:auto;scrollbar-width:thin}
+  aside::-webkit-scrollbar{width:8px}
+  aside::-webkit-scrollbar-thumb{background:#d6dde7;border-radius:8px}
+
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 15px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+  .panel h2{margin:0 0 10px;font-size:12px;letter-spacing:.9px;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .panel .sub{font-size:11.5px;color:var(--muted);margin:-4px 0 10px}
+
+  .field{display:flex;flex-direction:column;gap:5px;margin:11px 0}
+  .field > label{font-size:11.5px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+  .field > label b{color:var(--ink);font-family:var(--mono);font-weight:600}
+  select,input[type=number]{
+    width:100%;font:500 13px/1.2 var(--sans);color:var(--ink);background:#fbfcfe;
+    border:1px solid var(--line);border-radius:9px;padding:8px 9px;
+  }
+  select:focus,input:focus{outline:2px solid #cfe0ff;outline-offset:1px;border-color:#9dbcf7}
+  input[type=range]{width:100%;accent-color:#2f6fed}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .hintline{font-size:11px;color:var(--faint);margin-top:2px}
+
+  .kv{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5.5px 0;border-bottom:1px dashed #edf0f5}
+  .kv:last-child{border-bottom:0}
+  .kv span{color:var(--muted);font-size:12px}
+  .kv b{font-family:var(--mono);font-size:12.5px;font-weight:600;text-align:right}
+  .kv b.hot{color:var(--blue)}
+  .kv b.warn{color:var(--amber)}
+
+  .legend{display:grid;gap:7px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:11px;height:11px;border-radius:4px;margin-right:7px;vertical-align:-1px}
+
+  /* ---------- main ---------- */
+  main{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .intro{
+    background:linear-gradient(135deg,#fff, #fbfcff 60%, #fff8f1);
+    border:1px solid var(--line);border-radius:var(--r);padding:18px 20px;
+  }
+  .intro h2{margin:0 0 6px;font-size:19px;letter-spacing:.2px}
+  .intro p{margin:0;color:var(--muted);max-width:78ch;font-size:13px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .fact{
+    font-size:11.5px;color:#26313d;background:#fff;border:1px solid var(--line);
+    padding:5px 9px;border-radius:999px;font-family:var(--mono)
+  }
+  .fact b{color:var(--blue);font-weight:600}
+
+  details.card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--r);
+    box-shadow:0 1px 2px rgba(16,24,40,.04);overflow:hidden;
+  }
+  details.card[open]{box-shadow:0 6px 22px rgba(16,24,40,.06)}
+  details.card{scroll-margin-top:84px}
+  details.card > summary{
+    list-style:none;cursor:pointer;display:flex;align-items:center;gap:11px;
+    padding:13px 16px;border-bottom:1px solid transparent;user-select:none;
+  }
+  details.card[open] > summary{border-bottom-color:var(--line);background:#fcfdff}
+  details.card > summary::-webkit-details-marker{display:none}
+  .idx{
+    flex:none;width:27px;height:27px;border-radius:8px;display:grid;place-items:center;
+    font:700 11.5px/1 var(--mono);background:#eef2f8;color:#42546a;border:1px solid #e0e7f0
+  }
+  details.card > summary h3{margin:0;font-size:14.5px;letter-spacing:.2px;flex:1;min-width:0}
+  details.card > summary h3 em{font-style:normal;color:var(--muted);font-weight:500;font-size:12.5px;margin-left:8px}
+  .chev{flex:none;width:18px;height:18px;color:#9aa8b8;transition:transform .18s}
+  details.card[open] .chev{transform:rotate(90deg)}
+  .card-b{padding:15px 16px 17px;display:flex;flex-direction:column;gap:13px}
+
+  .tag{font:600 10.5px/1 var(--sans);padding:4px 7px;border-radius:6px;white-space:nowrap;letter-spacing:.3px}
+  .tag.text{background:var(--blue-t);color:#1c48bf;border:1px solid var(--blue-b)}
+  .tag.video{background:var(--orange-t);color:#9b4d0d;border:1px solid var(--orange-b)}
+  .tag.audio{background:var(--green-t);color:#0a6f55;border:1px solid var(--green-b)}
+  .tag.closed{background:var(--violet-t);color:#5233bd;border:1px solid var(--violet-b)}
+  .tag.core{background:#eef2f8;color:#3d4d61;border:1px solid #dfe6f0}
+
+  .shapeflow{
+    display:grid;grid-template-columns:minmax(0,1fr) 152px minmax(0,1fr);
+    gap:10px;align-items:center;padding:10px;border:1px solid #edf0f5;border-radius:11px;background:#fcfdff
+  }
+  .shapeflow.plain{grid-template-columns:minmax(0,1fr) 152px minmax(0,1fr)}
+  .io{min-width:0;display:flex;flex-direction:column;gap:4px}
+  .io .lab{font-size:10.5px;letter-spacing:.7px;color:var(--faint);text-transform:uppercase;font-weight:700}
+  .io .hint{font-size:11px;color:var(--faint)}
+  .mid{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}
+  .mid .opn{font-size:11px;color:var(--muted);line-height:1.35}
+  .mid .arw{font-size:15px;color:#b9c4d2;line-height:1}
+  .mid .arw::after{content:"→"}
+  @media (max-width:980px){
+    .shapeflow{grid-template-columns:1fr}
+    .mid{flex-direction:row;gap:8px;justify-content:flex-start}
+    .mid .arw::after{content:"↓"}
+  }
+
+  code.sh{
+    font-family:var(--mono);font-size:12.5px;line-height:1.5;padding:3px 8px;border-radius:8px;
+    background:#f2f5f9;border:1px solid var(--line);color:#26313d;display:inline-block;
+    max-width:100%;overflow-x:auto;white-space:nowrap;vertical-align:middle
+  }
+  code.sh.text{background:var(--blue-t);border-color:var(--blue-b);color:#1a3f9e}
+  code.sh.video{background:var(--orange-t);border-color:var(--orange-b);color:#8a4409}
+  code.sh.audio{background:var(--green-t);border-color:var(--green-b);color:#0a5f4a}
+  code.sh.core{background:#eef2f8;border-color:#dde5ef;color:#2c3a4b}
+  code.sh.out{background:#f4f1ff;border-color:#e0d8ff;color:#4b2fb0}
+  code.sh.cond{background:#f7f5ff;border-color:#e2daff;color:#553bb8;border-style:dashed}
+  code.sh.wrap{white-space:normal;word-break:break-word;line-height:1.6}
+
+  .notes{margin:0;padding-left:17px;display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:#3b4756}
+  .notes li::marker{color:#a9b6c6}
+  .notes b{color:var(--ink)}
+  .notes code{font-size:11.8px;background:#f2f5f9;border:1px solid var(--line);border-radius:5px;padding:1px 4px}
+
+  .callout{
+    display:flex;gap:10px;padding:10px 12px;border-radius:10px;font-size:12.5px;
+    background:var(--amber-t);border:1px solid var(--amber-b);color:#65440a
+  }
+  .callout.violet{background:var(--violet-t);border-color:var(--violet-b);color:#43289c}
+  .callout.green{background:var(--green-t);border-color:var(--green-b);color:#0a5b47}
+  .callout .ic{flex:none;font-weight:700}
+
+  /* packed bar */
+  .bar{
+    display:flex;height:38px;border-radius:10px;overflow:hidden;border:1px solid var(--line);
+    background:#f7f9fc;box-shadow:inset 0 1px 2px rgba(16,24,40,.04)
+  }
+  .bar .seg{display:flex;align-items:center;justify-content:center;min-width:3px;position:relative;transition:flex-basis .25s ease}
+  .bar .seg span{font:600 10.5px/1 var(--mono);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.18);white-space:nowrap;padding:0 5px}
+  .bar .seg.t{background:linear-gradient(180deg,#3d7bf5,#2f6fed)}
+  .bar .seg.cv{background:repeating-linear-gradient(135deg,#c97a2c,#c97a2c 7px,#e5b98c 7px,#e5b98c 14px)}
+  .bar .seg.ca{background:repeating-linear-gradient(135deg,#0f8f6d,#0f8f6d 7px,#76c9b0 7px,#76c9b0 14px)}
+  .bar .seg.a{background:linear-gradient(180deg,#12ab84,#0d9673)}
+  .bar .seg.v{background:linear-gradient(180deg,#e78a33,#cf6a17)}
+  .barlabel{display:flex;flex-wrap:wrap;gap:12px;font-size:11.5px;color:var(--muted);margin-top:8px}
+  .barlabel i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+  .barlabel b{font-family:var(--mono);color:var(--ink)}
+
+  /* tables */
+  .tbl{width:100%;border-collapse:collapse;font-size:12.5px}
+  .tbl th{
+    text-align:left;font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase;
+    color:var(--faint);padding:7px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:#fcfdff
+  }
+  .tbl td{padding:8px 10px;border-bottom:1px solid #f0f3f7;vertical-align:top}
+  .tbl tr:last-child td{border-bottom:0}
+  .tbl td.s{font-family:var(--mono);font-size:12px;white-space:nowrap;color:#26313d}
+  .tbl td.k{color:#3b4756}
+  .tbody-wrap{overflow-x:auto;border:1px solid #eef1f6;border-radius:11px}
+
+  /* block diagram */
+  .blk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  @media (max-width:860px){.blk{grid-template-columns:1fr}}
+  .bnode{
+    border:1px solid #e8edf4;border-radius:11px;padding:10px 11px;background:#fcfdff;display:flex;flex-direction:column;gap:6px
+  }
+  .bnode .t{font:700 11px/1.2 var(--sans);letter-spacing:.4px;color:#42546a;text-transform:uppercase}
+  .bnode .d{font-size:11.5px;color:var(--muted)}
+  .bchain{display:flex;flex-direction:column;gap:7px}
+  .bstep{display:flex;align-items:center;gap:8px;font-size:12px;color:#3b4756}
+  .bstep .n{font:700 10px/1 var(--mono);color:#6b7c8f;background:#eef2f8;border:1px solid #e0e7f0;border-radius:5px;padding:3px 5px;flex:none}
+  .pill{font:600 10.5px/1 var(--sans);padding:4px 7px;border-radius:999px;border:1px solid var(--line);background:#fff;color:#42546a;white-space:nowrap}
+
+  .foot{margin:8px 2px 30px;font-size:11.5px;color:var(--faint);line-height:1.8}
+  .foot b{color:var(--muted)}
+  .hidden{display:none !important}
+
+  /* ---------- layered reading path ---------- */
+  .lvlwrap{display:flex;flex-direction:column;gap:16px}
+  .readbar{
+    position:sticky;top:62px;z-index:18;display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    padding:8px 11px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.94);
+    backdrop-filter:blur(8px);box-shadow:0 4px 16px rgba(16,24,40,.06)
+  }
+  .readbar .rl{font:700 10.5px/1 var(--sans);letter-spacing:1px;text-transform:uppercase;color:var(--faint);flex:none}
+  .readbar .lbtns{display:flex;gap:5px;flex-wrap:wrap}
+  .readbar button{
+    border:1px solid var(--line);background:#fff;color:#3b4756;font:600 11.5px/1 var(--sans);
+    padding:7px 10px;border-radius:999px;cursor:pointer;transition:.15s;white-space:nowrap
+  }
+  .readbar button:hover{border-color:#b9cdf3;color:#1a3f9e}
+  .readbar .step{margin-left:auto;border-color:#cfdeff;background:#eef3ff;color:#1a3f9e}
+  .readbar .step:hover{background:#e2ecff}
+  #levels,#ledger{scroll-margin-top:120px}
+
+  details.card.lvl{scroll-margin-top:126px}
+  details.card.lvl > summary .lvb{
+    flex:none;width:36px;height:27px;border-radius:8px;display:grid;place-items:center;
+    font:700 11px/1 var(--mono);background:linear-gradient(135deg,#eef3ff,#f4f1ff);
+    color:#3a3fa0;border:1px solid #d6ddf7
+  }
+
+  .keep{
+    display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;
+    background:#f2f7ff;border:1px solid #d7e5ff;color:#22364f;font-size:12.5px;line-height:1.65
+  }
+  .keep .k{flex:none;font:700 10px/1 var(--sans);letter-spacing:.9px;color:#2f6fed;padding-top:4px}
+  .keep b{color:#12304f}
+
+  .strip{display:flex;flex-wrap:wrap;gap:7px;align-items:stretch}
+  .strip .box{
+    flex:1 1 0;min-width:124px;border:1px solid #e8edf4;border-radius:10px;padding:8px 10px;background:#fcfdff;
+    display:flex;flex-direction:column;gap:3px
+  }
+  .strip .box .bt{font:700 10px/1.3 var(--sans);letter-spacing:.6px;text-transform:uppercase;color:#7b8a9c}
+  .strip .box .bv{font:600 12.5px/1.35 var(--mono);color:#1d2836;word-break:break-word}
+  .strip .box .bn{font-size:10.5px;color:var(--faint);line-height:1.45}
+  .strip .box.hot{border-color:#f0c6c0;background:#fdf4f3}
+  .strip .box.hot .bv{color:#a3352a}
+  .strip .box.cool{border-color:#cfdeff;background:#f5f8ff}
+  .strip .arr{flex:none;display:grid;place-items:center;color:#b9c4d2;font-size:14px;padding:0 1px}
+  .strip.v{flex-direction:column;align-items:stretch}
+  .strip.v .arr{transform:rotate(90deg);padding:1px 0}
+  .strip.tight .box{min-width:108px;padding:7px 9px}
+  .strip.tight .bv{font-size:11.5px;line-height:1.3}
+  .derive{
+    border:1px solid #eef1f6;border-radius:10px;background:#fcfdff;padding:9px 11px;
+    display:flex;flex-direction:column;gap:5px;margin-top:9px
+  }
+  .derive .dt{font:700 10px/1.2 var(--sans);letter-spacing:.9px;text-transform:uppercase;color:#7b8a9c}
+  .derive .drow{display:grid;grid-template-columns:76px minmax(0,1fr);gap:9px;font-size:12px;color:#3b4756}
+  .derive .dl{color:#8794a3}
+  .derive .dv b{font-family:var(--mono);color:#1a3f9e;font-weight:700}
+  .derive .dnote{
+    font-size:11.5px;color:#7b8a9c;line-height:1.65;border-top:1px dashed #edf0f5;
+    padding-top:7px;margin-top:2px
+  }
+  .derive .dnote b{color:#4a5766}
+
+  details.sub{border:1px solid #e8edf4;border-radius:11px;background:#fcfdff;scroll-margin-top:120px}
+  details.sub > summary{
+    list-style:none;cursor:pointer;padding:10px 12px;display:flex;align-items:center;gap:8px;
+    font:600 12.5px/1.4 var(--sans);color:#2b3a4b;user-select:none;border-radius:11px
+  }
+  details.sub > summary::-webkit-details-marker{display:none}
+  details.sub[open] > summary{border-bottom:1px solid #e8edf4;background:#fff;border-radius:11px 11px 0 0}
+  details.sub > summary .dchev{color:#9aa8b8;font-size:11px;transition:transform .18s;flex:none}
+  details.sub[open] > summary .dchev{transform:rotate(90deg)}
+  details.sub .sub-b{padding:12px 13px 14px;display:flex;flex-direction:column;gap:12px}
+  @media (max-width:760px){
+    .strip{flex-direction:column}
+    .strip .arr{transform:rotate(90deg)}
+  }
+
+  .vol{font-family:var(--mono);font-size:11.5px;color:#26313d;white-space:nowrap}
+  .vol.warn{color:#a3352a;font-weight:600}
+
+  .ledger{width:100%;border-collapse:collapse;font-size:12.5px}
+  .ledger th{
+    font:700 10.5px/1.2 var(--sans);letter-spacing:.6px;text-transform:uppercase;color:var(--faint);
+    text-align:left;padding:8px 9px;border-bottom:1px solid var(--line);background:#fcfdff;white-space:nowrap
+  }
+  .ledger td{padding:7px 9px;border-bottom:1px solid #f0f3f7;vertical-align:top}
+  .ledger tr:last-child td{border-bottom:0}
+  .ledger tbody tr:hover td{background:#fbfdff}
+  .ledger td.n{font-family:var(--mono);color:#9aa8b8;font-size:11px;white-space:nowrap}
+  .ledger td.act{color:#26313d;font-weight:600;white-space:nowrap}
+  .ledger td.fx{white-space:nowrap}
+  .ledger td.fx code{font-size:11.5px}
+  .ledger td.why{color:#4a5766;font-size:12px}
+  .ledger .lvtag{display:inline-block;font:700 9.5px/1 var(--mono);padding:3px 5px;border-radius:5px;background:#eef2f8;color:#5a6878}
+  .ledger .lvtag.l1{background:#eef3ff;color:#1c48bf}
+  .ledger .lvtag.l2{background:#f4f1ff;color:#5233bd}
+  .ledger .lvtag.l3{background:#fff4e9;color:#9b4d0d}
+  .ledger .lvtag.l4{background:#e8f8f2;color:#0a6f55}
+  .ledger a.jump{color:inherit;text-decoration:none;border-bottom:1px dashed #b9cdf3;cursor:pointer}
+  .ledger a.jump:hover{color:#1a3f9e;border-bottom-color:#7ea6ee}
+  .ledger a.jump::after{content:" ↗";font-size:10px;color:#9dbcf7}
+  .ar{color:#b9c4d2;padding:0 3px}
+
+  .big-num{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 4px}
+  .big-num div{flex:1 1 150px;border:1px solid #eef1f6;border-radius:10px;padding:8px 11px;background:#fcfdff}
+  .big-num .bt{font:700 10px/1.3 var(--sans);letter-spacing:.6px;text-transform:uppercase;color:#7b8a9c}
+  .big-num .bv{font:600 15px/1.4 var(--mono);color:#1a3f9e}
+  .big-num .bn{font-size:10.5px;color:var(--faint)}
+
+  /* ---------- diagrams ---------- */
+  .diagram{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;overflow-x:auto}
+  .diagram svg{display:block;width:100%;height:auto;min-width:820px}
+  .diagram svg text{font-family:var(--sans);fill:#1d2836}
+  .diagram .nt{font-size:13px;font-weight:600}
+  .diagram .ns{font-size:11px;fill:#5a6878}
+  .diagram .et{font-size:11px;font-weight:700;letter-spacing:.6px}
+  .diagram .el{font-size:11px;fill:#5a6878}
+  .diagram svg text.shn{font-family:var(--mono);font-size:10.5px;fill:#4a5766;font-variant-ligatures:none}
+  .diagram rect.nd{stroke-width:1.5}
+  .diagram .nd.video{fill:#fff5ea;stroke:#e6b184}
+  .diagram .nd.audio{fill:#ecf9f4;stroke:#a6dbc9}
+  .diagram .nd.text{fill:#eff4ff;stroke:#b6cdfb}
+  .diagram .nd.core{fill:#f6f8fb;stroke:#ccd7e4}
+  .diagram .nd.cond{fill:#f7f3ff;stroke:#d3c4fb;stroke-dasharray:5 4}
+  .diagram .nd.out{fill:#f4f1ff;stroke:#c8b9f7}
+  .diagram path.eg{fill:none;stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+  .diagram path.eg.video{stroke:#d98026}
+  .diagram path.eg.audio{stroke:#12a07c}
+  .diagram path.eg.text{stroke:#3f7bf0}
+  .diagram path.eg.ctrl{stroke:#8b5cf6}
+  .diagram path.eg.base{stroke:#9aa8b8}
+  .diagram path.eg.dash{stroke-dasharray:5 4}
+  .fig{margin:0;scroll-margin-top:84px}
+  .fig figcaption{margin-top:9px;font-size:11.5px;color:var(--faint);line-height:1.6}
+  .dgcap{margin:10px 0 0;font-size:11.5px;color:var(--muted)}
+
+  .mis{margin:0;padding-left:0;list-style:none;display:flex;flex-direction:column;gap:7px}
+  .mis li{display:flex;gap:9px;font-size:12.5px;color:#3b4756;line-height:1.6}
+  .mis .x{flex:none;font-weight:700;color:#b4443a}
+  .mis .ok{flex:none;font-weight:700;color:#0d9673}
+  .card-b h4{margin:9px 0 0;font-size:13px;color:#243040;letter-spacing:.2px}
+  .card-b h4 em{font-style:normal;color:var(--faint);font-weight:600;font-size:11.5px;margin-left:6px}
+  .eq{
+    font-family:var(--mono);font-size:12px;line-height:1.9;white-space:pre-wrap;
+    background:#fbfcfe;border:1px solid var(--line);border-left:3px solid #b9cdf3;
+    border-radius:9px;padding:10px 12px;color:#26313d;overflow-x:auto;tab-size:2
+  }
+  .eq b{color:#1a3f9e;font-weight:600}
+  .eq i{font-style:normal;color:#8a96a6}
+  .sigwrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px;align-items:start}
+  @media (max-width:1080px){.sigwrap{grid-template-columns:1fr}}
+  .sigchart{border:1px solid #eef1f6;border-radius:10px;background:#fcfdff;padding:8px}
+
+  /* ---------- beginner path ---------- */
+  .path{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+  .path a{
+    font:600 11.5px/1 var(--sans);color:#2b3a4b;background:#fff;border:1px solid var(--line);
+    padding:7px 10px;border-radius:999px;text-decoration:none;transition:.15s
+  }
+  .path a:hover{border-color:#b9cdf3;color:#1a3f9e;box-shadow:0 2px 8px rgba(47,111,237,.08)}
+  .hero-line{
+    margin:13px 0 0;padding:9px 12px;border-radius:10px;background:#fff;
+    border:1px solid #dbe6f7;color:#33414f;font-size:12.5px
+  }
+  .hero-line b{font-family:var(--mono);color:#1a3f9e}
+  .sec{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);font-weight:700}
+  .sec::after{content:"";flex:1;height:1px;background:var(--line)}
+  .gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(216px,1fr));gap:10px}
+  .gloss div{border:1px solid #eef1f6;border-radius:10px;padding:9px 11px;background:#fcfdff}
+  .gloss b{display:block;font-size:12.5px;margin-bottom:3px;color:#1d2836}
+  .gloss span{font-size:11.5px;color:var(--muted);line-height:1.6}
+  .journey{list-style:none;margin:0;padding:0}
+  .journey li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;padding-bottom:15px;align-items:start}
+  .journey li::before{content:"";position:absolute;left:16px;top:32px;bottom:0;width:2px;background:#e6ecf4}
+  .journey li:last-child::before{display:none}
+  .journey .jn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#eef3ff;border:1px solid #cfdeff;color:#1c48bf;font:700 13px/1 var(--mono);position:relative;z-index:1}
+  .journey .jt b{display:block;font-size:13.5px;margin:5px 0 3px}
+  .journey .jt span{font-size:12.5px;color:#4a5766;line-height:1.65;display:block}
+  .journey .jt em{font-style:normal;color:var(--faint)}
+  .journey .js{display:flex;flex-direction:column;gap:4px;align-items:flex-end;padding-top:5px}
+  @media (max-width:860px){
+    .journey li{grid-template-columns:34px minmax(0,1fr)}
+    .journey .js{grid-column:2;align-items:flex-start;padding-top:7px}
+  }
+
+  @media print{
+    body{background:#fff;font-size:11.5px}
+    .topbar{position:static;backdrop-filter:none}
+    .tabset,.actions,.params-panel,.readbar{display:none !important}
+    .layout{grid-template-columns:1fr;padding:0}
+    aside{position:static;max-height:none;overflow:visible}
+    details.card{break-inside:avoid;box-shadow:none}
+    a{color:inherit;text-decoration:none}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important}}
+</style>
+</head>
+<body data-variant="t2va">
+
+<header class="topbar">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <h1>MiniMax-H3 全链路架构与 Shape 变化</h1>
+      <p>自由形态输入 → Context-IR → H3-Base（编码 / 打包 / 单流 DiT / 双 VAE 解码）→ Regenerate-2K</p>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist" aria-label="任务变体">
+    <button role="tab" data-tab="t2va" aria-pressed="true">T2VA<small>纯文本</small></button>
+    <button role="tab" data-tab="fl2va" aria-pressed="false">FL2VA<small>首 / 尾帧</small></button>
+    <button role="tab" data-tab="ref2va" aria-pressed="false">Ref2VA<small>多参考</small></button>
+  </nav>
+  <div class="actions">
+    <button class="btn" id="expandAll">全部展开</button>
+    <button class="btn" id="printBtn">打印 / PDF</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <section class="panel params-panel">
+      <h2>参数</h2>
+      <div class="field">
+        <label for="dur">目标时长 <b id="durV">10.0 s</b></label>
+        <input id="dur" type="range" min="5" max="14.25" step="0.25" value="10">
+        <div class="hintline">实际会对齐到 <span class="mono">17n+5</span> 帧（24 fps）；有效上限 14.375 s——15 s 会进位成 362 帧（15.08 s），官方判为越界</div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="aspect">画幅</label>
+          <select id="aspect">
+            <option value="16:9" selected>16:9</option>
+            <option value="9:16">9:16</option>
+            <option value="1:1">1:1</option>
+            <option value="4:3">4:3</option>
+            <option value="3:4">3:4</option>
+            <option value="21:9">21:9</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="shortEdge">短边</label>
+          <select id="shortEdge">
+            <option value="512">512</option>
+            <option value="720">720</option>
+            <option value="768" selected>768</option>
+            <option value="1080">1080</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label for="textTokens">文本 token 数</label>
+          <input id="textTokens" type="number" min="16" max="262144" step="1" value="2048">
+        </div>
+        <div class="field">
+          <label for="steps">σ 网格点数</label>
+          <select id="steps">
+            <option value="10">10</option>
+            <option value="20">20</option>
+            <option value="30">30</option>
+            <option value="50" selected>50</option>
+          </select>
+        </div>
+      </div>
+
+      <div data-group="fl2va" class="hidden">
+        <div class="field">
+          <label for="keyframes">关键帧数量</label>
+          <select id="keyframes">
+            <option value="1" selected>1（首帧或尾帧）</option>
+            <option value="2">2（首帧 + 尾帧）</option>
+          </select>
+          <div class="hintline">每帧 → 1 个 latent 帧 → <span id="kfHint">1008</span> 行条件（按当前画布）</div>
+        </div>
+      </div>
+
+      <div data-group="ref2va" class="hidden">
+        <div class="field">
+          <label for="refImg">参考图片 <b id="refImgV">2</b></label>
+          <input id="refImg" type="range" min="0" max="9" step="1" value="2">
+        </div>
+        <div class="field">
+          <label for="refVid">参考视频 <b id="refVidV">1</b></label>
+          <input id="refVid" type="range" min="0" max="3" step="1" value="1">
+        </div>
+        <div class="field">
+          <label for="refAud">参考音频 <b id="refAudV">1</b></label>
+          <input id="refAud" type="range" min="0" max="3" step="1" value="1">
+        </div>
+        <div class="hintline">按「目标画布 + 5 s」估算；官方按各参考自身分辨率 / 时长编码，上限 12 个文件</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>当前算例</h2>
+      <div class="sub" id="caseSub">T2VA · 16:9 · 短边 768</div>
+      <div class="kv"><span>画布 H × W</span><b id="nCanvas">—</b></div>
+      <div class="kv"><span>对齐帧数 / 有效时长</span><b id="nFrames">—</b></div>
+      <div class="kv"><span>视频 latent 帧</span><b id="nLatF">—</b></div>
+      <div class="kv"><span>latent 网格 (t×h×w)</span><b id="nLatGrid">—</b></div>
+      <div class="kv"><span>视频行 N<sub>v</sub></span><b id="nNv">—</b></div>
+      <div class="kv"><span>音频 latent / 行</span><b id="nNa">—</b></div>
+      <div class="kv"><span>文本行 N<sub>t</sub></span><b id="nNt">—</b></div>
+      <div class="kv"><span>条件行（视频+音频）</span><b id="nCond">—</b></div>
+      <div class="kv"><span>序列长度 S</span><b class="hot" id="nS">—</b></div>
+      <div class="kv"><span>注意力对 S²</span><b id="nPairs">—</b></div>
+      <div class="kv"><span>物化 score（BF16, 56 头）</span><b class="warn" id="nScore">—</b></div>
+      <div class="kv"><span>forward 次数（σ 点数 − 1）</span><b id="nEvals">—</b></div>
+      <div class="kv"><span>主干算力粗算</span><b id="nFlops">—</b></div>
+      <div class="kv"><span>≈ A3 整机 6 PFLOPS 满载</span><b id="nTime">—</b></div>
+    </section>
+
+    <section class="panel">
+      <h2>图例</h2>
+      <div class="legend">
+        <div><i style="background:#2f6fed"></i>文本行（tag=1）</div>
+        <div><i style="background:#cf6a17"></i>视频行（tag=0）</div>
+        <div><i style="background:#0d9673"></i>音频行（tag=2）</div>
+        <div><i style="background:repeating-linear-gradient(135deg,#c97a2c,#c97a2c 3px,#e5b98c 3px,#e5b98c 6px)"></i>条件 / 参考行（不更新）</div>
+        <div><i style="background:#7554e8"></i>闭源模块（只画接口）</div>
+      </div>
+      <div class="hintline" style="margin-top:10px">所有数字均来自公开 config 与官方 Diffusers 实现；估算项已单独标注。</div>
+    </section>
+  </aside>
+
+  <main>
+    <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#9aa8b8"/></marker>
+        <marker id="arV" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#d98026"/></marker>
+        <marker id="arA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#12a07c"/></marker>
+        <marker id="arT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#3f7bf0"/></marker>
+        <marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9 z" fill="#8b5cf6"/></marker>
+        <pattern id="lat96" x="0" y="0" width="13.3333" height="13" patternUnits="userSpaceOnUse">
+          <rect x="0.6" y="0.6" width="12.1" height="11.8" rx="2" fill="#fff5ea" stroke="#e6b184" stroke-width="0.9"/>
+        </pattern>
+      </defs>
+    </svg>
+    <section class="intro">
+      <h2>一张图看完：一句话进来，一条 packed 序列出去</h2>
+      <p>
+        MiniMax-H3 是 omni-modal 生成系统：<b>文本 / 图片 / 视频 / 音频</b>进，<b>带原生立体声的视频</b>出（4–15 s，24 fps，短边 768，2K 走 Regenerate）。
+        H3-Base 的核心不是「编码器—解码器」式的多塔结构，而是把三种模态的行<b>拼成一条 1-D 序列</b>，交给一个 33B 的稠密单流 Transformer，
+        用逐行 AdaLN（模态标签 + 时间步）来区分模态。所以整张图的主线就是：<b>各模态先各自压到「行」，再 scatter 进同一条序列，最后各自 index_select 出来</b>。
+      </p>
+      <p class="hero-line">一句话 + 一张图 → <b data-num="S">—</b> 行 token → <b data-num="evals">—</b> 次前向 → <b data-num="frames">—</b> 帧画面 + 32 kHz 立体声</p>
+      <p style="margin:9px 0 0;font-size:12.5px;color:#4a5766">
+        下面按 <b>5 个抽象层级</b> 逐步展开：L0 只讲 5 个形状，每往下走一层只多一件事；最后用一张 <b>21 步的 Shape 台账</b> 把从「一句话」到「mp4」的每一次形状变化串起来。左上角参数一改，全站数字实时重算。
+      </p>
+      <div class="path">
+        <a href="#levels">① 分 5 层看 Shape（推荐）</a>
+        <a href="#ledger">② 21 步 Shape 台账</a>
+        <a href="#journey">③ 3 分钟走一遍</a>
+        <a href="#fig1">④ 架构大图</a>
+        <a href="#change">⑤ 输入变了怎么变</a>
+        <a href="#calc">⑥ 公式与细节</a>
+      </div>
+      <div class="facts">
+        <span class="fact">hidden <b>5376</b></span>
+        <span class="fact">layers <b>50</b></span>
+        <span class="fact">heads <b>56 × 128</b></span>
+        <span class="fact">FFN <b>14336</b> SwiGLU</span>
+        <span class="fact">video latent <b>24</b> ch · f16t4d24</span>
+        <span class="fact">audio latent <b>32</b> ch · 40 Hz</span>
+        <span class="fact">text <b>5120</b>（Qwen3-VL-32B 第 50 层）</span>
+        <span class="fact">patch <b>1×2×2</b></span>
+        <span class="fact">33B dense（13B 在 AdaLN）</span>
+      </div>
+    </section>
+
+    <div class="sec" id="levels">分层阅读 · 从 5 个形状，到 21 步台账</div>
+
+    <section class="panel" style="padding:12px 15px">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <span style="font:700 10px/1 var(--sans);letter-spacing:1px;color:var(--faint);text-transform:uppercase;flex:none">一句话记住</span>
+        <code class="sh wrap" style="white-space:normal">序列长度 S ＝ 文本 token 数 ＋ 条件行 ＋ 2×40×秒数 ＋ latent 帧 × (H/32) × (W/32)</code>
+      </div>
+      <div class="hintline" style="margin-top:8px">当前算例：<span class="mono" id="formulaLine">—</span>。这条式子只在 L1–L2 用得上，L3/L4 不会改变它。</div>
+    </section>
+
+    <div class="lvlwrap">
+    <div class="readbar" role="navigation" aria-label="抽象层级">
+      <span class="rl">层级</span>
+      <div class="lbtns">
+        <button data-go="lv-l0">L0 全流程 5 个形状</button>
+        <button data-go="lv-l1">L1 三种输入 → 行</button>
+        <button data-go="lv-l2">L2 拼成一条序列</button>
+        <button data-go="lv-l3">L3 单层内部</button>
+        <button data-go="lv-l4">L4 循环与解码</button>
+        <button data-go="ledger">21 步台账</button>
+      </div>
+      <button class="step" id="stepMode">逐层展开 ▶</button>
+    </div>
+
+<!-- L0 -->
+    <details class="card lvl" id="lv-l0" data-level="l0" open>
+      <summary>
+        <span class="lvb">L0</span>
+        <h3>一句话 → mp4：整条路只有 5 个形状<em>先看骨架，1 分钟</em></h3>
+        <span class="tag core">从这里开始</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <figure class="fig" id="figL0">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 240" role="img" aria-label="L0 概览：输入、压成行、一条序列经过 50 层、取出生成行、解压回像素与波形">
+              <text class="et" x="112" y="22" text-anchor="middle" fill="#5a6878">① 输入</text>
+              <text class="et" x="339" y="22" text-anchor="middle" fill="#2f6fed">② 压成「行」</text>
+              <text class="et" x="618" y="22" text-anchor="middle" fill="#5a6878">③ 一条序列 · 50 层 × N 步</text>
+              <text class="et" x="900" y="22" text-anchor="middle" fill="#b85f14">④ 挑出生成行</text>
+              <text class="et" x="1149" y="22" text-anchor="middle" fill="#6d4ce0">⑤ 解压 + 封装</text>
+
+              <rect class="nd core" x="14" y="36" width="196" height="86" rx="11"/>
+              <text class="nt" x="112" y="62" text-anchor="middle">文字 · 图片 · 音频</text>
+              <text class="ns" x="112" y="82" text-anchor="middle">大小不定、彼此对不齐</text>
+              <text class="ns" x="112" y="101" text-anchor="middle">模型没法直接吃</text>
+
+              <rect class="nd text" x="226" y="36" width="226" height="86" rx="11"/>
+              <text class="nt" x="339" y="62" text-anchor="middle">各自压成「行」再拼起来</text>
+              <text class="ns" x="339" y="82" text-anchor="middle">1 行 = 5376 个数字</text>
+              <text class="ns" x="339" y="101" text-anchor="middle">三种模态接在同一根线上</text>
+
+              <rect class="nd core" x="468" y="36" width="300" height="86" rx="11"/>
+              <text class="nt" x="618" y="62" text-anchor="middle">50 层 Transformer，每步再来一遍</text>
+              <text class="ns" x="618" y="82" text-anchor="middle">每层让所有行互相看一遍</text>
+              <text class="ns" x="618" y="101" text-anchor="middle">形状全程不变，只改数值</text>
+
+              <rect class="nd video" x="784" y="36" width="232" height="86" rx="11"/>
+              <text class="nt" x="900" y="62" text-anchor="middle">从序列里挑出生成行</text>
+              <text class="ns" x="900" y="82" text-anchor="middle">视频行 → 96 个数字</text>
+              <text class="ns" x="900" y="101" text-anchor="middle">音频行 → 32 个数字</text>
+
+              <rect class="nd out" x="1032" y="36" width="234" height="86" rx="11"/>
+              <text class="nt" x="1149" y="62" text-anchor="middle">解压回像素 / 波形</text>
+              <text class="ns" x="1149" y="82" text-anchor="middle">两个 VAE 解码 + 封装</text>
+              <text class="ns" x="1149" y="101" text-anchor="middle">H.264 + AAC 立体声</text>
+
+              <path class="eg base" d="M214,79 H222" marker-end="url(#ar)"/>
+              <path class="eg base" d="M456,79 H464" marker-end="url(#ar)"/>
+              <path class="eg base" d="M772,79 H780" marker-end="url(#ar)"/>
+              <path class="eg base" d="M1020,79 H1028" marker-end="url(#ar)"/>
+              <text x="219" y="84" text-anchor="middle" font-size="15" fill="#b9c4d2">›</text>
+              <text x="461" y="84" text-anchor="middle" font-size="15" fill="#b9c4d2">›</text>
+              <text x="777" y="84" text-anchor="middle" font-size="15" fill="#b9c4d2">›</text>
+              <text x="1025" y="84" text-anchor="middle" font-size="15" fill="#b9c4d2">›</text>
+
+              <text class="shn" x="112" y="148" text-anchor="middle" data-shape="txtIds">—</text>
+              <text class="shn" x="112" y="165" text-anchor="middle" data-shape="vPix">—</text>
+              <text class="shn" x="112" y="182" text-anchor="middle" data-shape="aWave">—</text>
+
+              <text class="shn" x="339" y="148" text-anchor="middle" data-shape="txtRows">—</text>
+              <text class="shn" x="339" y="165" text-anchor="middle" data-shape="vRowsFull">—</text>
+              <text class="shn" x="339" y="182" text-anchor="middle" data-shape="aRowsFull">—</text>
+
+              <text class="shn" x="618" y="148" text-anchor="middle" data-shape="packed">—</text>
+              <text class="shn" x="618" y="174" text-anchor="middle">↕ 50 层反复过它，形状一次都不变</text>
+
+              <text class="shn" x="900" y="148" text-anchor="middle" data-shape="vRows">—</text>
+              <text class="shn" x="900" y="165" text-anchor="middle" data-shape="aRows">—</text>
+
+              <text class="shn" x="1149" y="148" text-anchor="middle" data-shape="vPix">—</text>
+              <text class="shn" x="1149" y="165" text-anchor="middle" data-shape="aWave">—</text>
+
+              <text class="ns" x="618" y="212" text-anchor="middle" fill="#8794a3">方框下的小字就是此刻的张量形状（batch 轴 1 省略不写）</text>
+            </svg>
+          </div>
+          <figcaption>L0 · 把整条链路缩成 5 个方框。左边进去的是「原始数据」，右边出来的是「像素 + 波形」；中间那个方框重复 <b data-num="evals">—</b> 次，但形状从头到尾不变。</figcaption>
+        </figure>
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>整条链路里<b>真正改变形状的只有两处</b>：② 压缩（原始数据 → 行）和 ⑤ 解压（latent → 像素）。中间 50 层 Transformer 是「等宽」的，输入 <code class="mono" data-shape="packed">—</code> 进去，输出的还是同样形状、只是数值更靠近答案。</span>
+        </div>
+      </div>
+    </details>
+
+<!-- L1 -->
+    <details class="card lvl" id="lv-l1" data-level="l1">
+      <summary>
+        <span class="lvb">L1</span>
+        <h3>三种输入怎么变成「行」<em>形状第一次大变：7.5 亿个像素 → 十万级行</em></h3>
+        <span class="tag video">压缩</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0;font-size:12.5px;color:#4a5766">
+          视频、音频、文本这三种东西，尺寸和含义完全不同。H3 的处理办法很朴素：<b>各自用自己的编码器压到「一行一行」，再把行宽统一成 5376</b>。下面三行是同一条思路走三遍。
+        </p>
+
+        <div>
+          <h4 style="margin:2px 0 7px">文本通路 <em>文本行 = 你写的词数</em></h4>
+          <div class="strip">
+            <div class="box"><div class="bt">你写的 prompt</div><div class="bv" data-shape="txtIds">—</div><div class="bn">tokenizer 只出整数 id</div></div>
+            <div class="arr">→</div>
+            <div class="box"><div class="bt">H3-Encoder 第 50 层</div><div class="bv" data-shape="txtEmb">—</div><div class="bn">Qwen3-VL-32B，5120 维</div></div>
+            <div class="arr">→</div>
+            <div class="box cool"><div class="bt">投影到主干宽度</div><div class="bv" data-shape="txtRows">—</div><div class="bn">= <b data-num="Nt">—</b> 行文本</div></div>
+          </div>
+        </div>
+
+        <div>
+          <h4 style="margin:10px 0 7px">视觉通路 <em>像素 → latent → 行，压缩 32× 空间 / 4× 时间</em></h4>
+          <div class="strip">
+            <div class="box"><div class="bt">目标画布</div><div class="bv" data-shape="vPix">—</div><div class="bn"><span data-shape="canvasWH">—</span>（H×W）· <b data-num="frames">—</b> 帧</div></div>
+            <div class="arr">→</div>
+            <div class="box"><div class="bt">VisualVAE 编码</div><div class="bv" data-shape="vLat">—</div><div class="bn">空间 16×、时间 4×、24 通道</div></div>
+            <div class="arr">→</div>
+            <div class="box"><div class="bt">patchify 1×2×2</div><div class="bv" data-shape="vRows">—</div><div class="bn">每行 96 个数字</div></div>
+            <div class="arr">→</div>
+            <div class="box cool"><div class="bt">投影到主干宽度</div><div class="bv" data-shape="vRowsFull">—</div><div class="bn">= <b data-num="Nv">—</b> 行视频</div></div>
+          </div>
+          <div class="derive">
+            <div class="dt">这一步怎么算出来的</div>
+            <div class="drow"><span class="dl">批次 N</span><span class="dv">1 条视频 → <b>1</b>，不参与压缩</span></div>
+            <div class="drow"><span class="dl">通道 C</span><span class="dv">3 个 RGB 通道 → <b>24</b> 个 latent 通道（VAE 固定，来自 config）</span></div>
+            <div class="drow"><span class="dl">空间 H / W</span><span class="dv">各 ÷16（VAE 空间下采样 16×）：<b data-num="vaeH">—</b> 与 <b data-num="vaeW">—</b></span></div>
+            <div class="drow"><span class="dl">时间 T</span><span class="dv">n = (<b data-num="frames">—</b> − 5) ÷ 17 = <b data-num="vaeN">—</b>，T = 5n + 2 = <b data-num="vaeT">—</b></span></div>
+            <div class="dnote">
+              时间维不是「帧数 ÷ 4」：因果 VAE 要求帧数凑成 <span class="mono">17n+5</span>，编码后正好 <span class="mono">5n+2</span> 个 latent 帧（本算例 243 ÷ 4 = 60.75，实际 72）。
+              等价地看：<b>头 5 帧 → 2 个 latent，之后每 17 帧 → 5 个 latent</b>，两端都符合 4× 因果卷积的 <span class="mono">(F−1)/4+1</span>。
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <h4 style="margin:10px 0 7px">音频通路 <em>波形 → 每秒 40 个 latent → 行</em></h4>
+          <div class="strip">
+            <div class="box"><div class="bt">目标音频</div><div class="bv" data-shape="aWave">—</div><div class="bn">32 kHz 立体声采样点</div></div>
+            <div class="arr">→</div>
+            <div class="box"><div class="bt">AudioVAE 编码</div><div class="bv" data-shape="aLat">—</div><div class="bn">32 通道，40 latent/秒</div></div>
+            <div class="arr">→</div>
+            <div class="box"><div class="bt">按声道展平</div><div class="bv" data-shape="aRows">—</div><div class="bn">左右各 <b data-num="NaHalf">—</b> 行</div></div>
+            <div class="arr">→</div>
+            <div class="box cool"><div class="bt">投影到主干宽度</div><div class="bv" data-shape="aRowsFull">—</div><div class="bn">= <b data-num="Na">—</b> 行音频</div></div>
+          </div>
+        </div>
+
+        <figure class="fig" id="figL1zoom" style="margin-top:6px">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 212" role="img" aria-label="一行的来历：4 帧 32×32 像素经 VAE 压成 2×2 个 latent 点、每点 24 通道共 96 个数字，再线性投影到 5376 维">
+              <text class="et" x="96" y="22" text-anchor="middle" fill="#b85f14">连续 4 帧，每帧 32×32 像素</text>
+              <g>
+                <rect x="34" y="42" width="92" height="92" rx="8" fill="#fdf1e4" stroke="#e6b184"/>
+                <rect x="42" y="50" width="92" height="92" rx="8" fill="#fdf1e4" stroke="#e6b184"/>
+                <rect x="50" y="58" width="92" height="92" rx="8" fill="#fff8f0" stroke="#e6b184"/>
+                <rect x="58" y="66" width="92" height="92" rx="8" fill="#fff" stroke="#d98026" stroke-width="1.6"/>
+                <g stroke="#f0d6bb" stroke-width="1">
+                  <path d="M70,66 V158 M82,66 V158 M94,66 V158 M106,66 V158 M118,66 V158 M130,66 V158 M142,66 V158"/>
+                  <path d="M58,78 H150 M58,90 H150 M58,102 H150 M58,114 H150 M58,126 H150 M58,138 H150"/>
+                </g>
+              </g>
+              <text class="ns" x="96" y="188" text-anchor="middle">时间 4× 压成 1 帧</text>
+
+              <path class="eg video" d="M176,108 H236" marker-end="url(#arV)"/>
+              <text class="el" x="206" y="98" text-anchor="middle">VAE</text>
+              <text class="el" x="206" y="128" text-anchor="middle">16× / 4×</text>
+
+              <rect x="252" y="72" width="320" height="52" fill="url(#lat96)" stroke="#e6b184" rx="3"/>
+              <text class="ns" x="412" y="146" text-anchor="middle">2×2 个 latent 点 × 每点 24 通道</text>
+              <text class="ns" x="412" y="164" text-anchor="middle" fill="#9b4d0d">= 96 个数字</text>
+
+              <path class="eg base" d="M586,98 H646" marker-end="url(#ar)"/>
+              <text class="el" x="616" y="88" text-anchor="middle">展平</text>
+
+              <rect class="nd video" x="656" y="78" width="316" height="40" rx="9"/>
+              <text class="nt" x="814" y="103" text-anchor="middle">1 行 = 96 个数字</text>
+
+              <path class="eg base" d="M986,98 H1046" marker-end="url(#ar)"/>
+              <text class="el" x="1016" y="88" text-anchor="middle">Linear</text>
+              <text class="el" x="1016" y="126" text-anchor="middle">96 → 5376</text>
+
+              <rect class="nd text" x="1056" y="78" width="200" height="40" rx="9"/>
+              <text class="nt" x="1156" y="103" text-anchor="middle">5376 维</text>
+            </svg>
+          </div>
+          <figcaption>「1 行」到底是什么：<b>连续 4 帧、32×32 像素的一小块画面</b>，被 VAE 压成 2×2 个点、每个点 24 个通道，正好 96 个数字；再线性投影到主干的 5376 维。所以几万行就够覆盖整段视频——模型从不逐像素、也不逐帧计算。</figcaption>
+        </figure>
+
+        <div class="big-num">
+          <div><div class="bt">空间压缩</div><div class="bv">32×</div><div class="bn">VAE 16× × patch 2×</div></div>
+          <div><div class="bt">时间压缩</div><div class="bv">≈4×</div><div class="bn">17 个像素帧 → 5 个 latent 帧</div></div>
+          <div><div class="bt">一行装多少</div><div class="bv">96</div><div class="bn">24 通道 × 1 × 2 × 2</div></div>
+          <div><div class="bt">行宽统一</div><div class="bv">5376</div><div class="bn">三种模态同一个宽度</div></div>
+        </div>
+
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>到这一层结束，<b>三种模态已经变成同一种东西了</b>——一行一行、每行 5376 个数字。文本 <b data-num="Nt">—</b> 行、音频 <b data-num="Na">—</b> 行、视频 <b data-num="Nv">—</b> 行。后面全部操作都只认"行"，不再分模态。</span>
+        </div>
+      </div>
+    </details>
+
+<!-- L2 -->
+    <details class="card lvl" id="lv-l2" data-level="l2">
+      <summary>
+        <span class="lvb">L2</span>
+        <h3>拼成一条序列：形状从此不再变<em>三种模态挤在同一根线上，一次 forward 走完</em></h3>
+        <span class="tag core">打包</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0;font-size:12.5px;color:#4a5766">
+          把三堆行按固定顺序首尾相接，就得到<b>一条长序列</b>。顺序是：
+          <code class="sh text">文本</code><span class="ar">→</span><code class="sh cond">条件行</code><span class="ar">→</span><code class="sh audio">目标音频</code><span class="ar">→</span><code class="sh video">目标视频</code>。
+          没有 padding、没有分块——一次请求就是一条序列。
+        </p>
+
+        <div class="bar" data-packed role="img" aria-label="packed sequence 各段行数占比">
+          <div class="seg t" data-seg="text"><span>text</span></div>
+          <div class="seg cv" data-seg="condV"><span>cond</span></div>
+          <div class="seg ca" data-seg="condA"><span>ref a</span></div>
+          <div class="seg a" data-seg="audio"><span>audio</span></div>
+          <div class="seg v" data-seg="video"><span>video</span></div>
+        </div>
+        <div class="barlabel">
+          <span><i style="background:#2f6fed"></i>文本 <b data-num="Nt">—</b></span>
+          <span><i style="background:#c97a2c"></i>条件视频 <b data-num="condV">—</b></span>
+          <span><i style="background:#0f8f6d"></i>参考音频 <b data-num="condA">—</b></span>
+          <span><i style="background:#0d9673"></i>目标音频 <b data-num="Na">—</b></span>
+          <span><i style="background:#cf6a17"></i>目标视频 <b data-num="Nv">—</b></span>
+          <span>合计 <b data-num="S">—</b> 行</span>
+        </div>
+
+        <div class="strip">
+          <div class="box"><div class="bt">拼好的序列</div><div class="bv" data-shape="packed">—</div><div class="bn">bf16 主干 · 无 padding</div></div>
+          <div class="arr">=</div>
+          <div class="box"><div class="bt">每一行是什么</div><div class="bv">5376 个数字</div><div class="bn">加 3 个标签（见下）</div></div>
+          <div class="arr">+</div>
+          <div class="box"><div class="bt">三张结构张量</div><div class="bv">tag / t / 坐标</div><div class="bn">行级元数据，模型靠它认模态</div></div>
+        </div>
+
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>结构张量</th><th>形状</th><th>每行装什么</th><th>为什么需要它</th></tr></thead>
+            <tbody>
+              <tr><td class="k">token_tags</td><td class="s" data-shape="tags">—</td><td class="k">1 个整数：文本=1 / 视频=0 / 音频=2</td><td class="k">每层 AdaLN 靠它取「这一行该用哪套调制参数」</td></tr>
+              <tr><td class="k">timestep_indices</td><td class="s" data-shape="tsidx">—</td><td class="k">1 个整数：该行当前的噪声档位</td><td class="k">同一条序列里可以同时存在多个噪声级（条件行不噪）</td></tr>
+              <tr><td class="k">position_ids</td><td class="s" data-shape="pos">—</td><td class="k">3 个整数：(t, h, w) 坐标</td><td class="k">MM-RoPE 用它旋转注意力，视频行才有空间感</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>这一层<b>没有改变任何形状</b>，只是把行排好了序。之后 50 层 × N 步全在这同一条 <code class="mono" data-shape="packed">—</code> 上跑——文本不是通过 cross-attention 接进来的，它<b>本来就坐在序列里</b>。</span>
+        </div>
+      </div>
+    </details>
+
+<!-- L3 -->
+    <details class="card lvl" id="lv-l3" data-level="l3">
+      <summary>
+        <span class="lvb">L3</span>
+        <h3>单层内部：形状唯一一次「炸开」的地方<em>5376 → 7168 → 注意力矩阵 → 28672</em></h3>
+        <span class="tag audio">显存瓶颈</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0;font-size:12.5px;color:#4a5766">
+          L2 那条序列在每一层里都会<b>临时变宽</b>：先投影出 Q/K/V（3 份 7168 维），按 56 个头拆开算注意力，再压回 5376；接着 FFN 再临时涨到 28672。算完立刻收回——所以对下一层来说，形状"看起来没变"。
+        </p>
+        <div class="strip tight">
+          <div class="box"><div class="bt">① 进入 block</div><div class="bv" data-shape="packed">—</div><div class="bn">bf16 <span class="vol" data-size="x">—</span></div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">② 投影 Q / K / V</div><div class="bv" data-shape="qkv3">—</div><div class="bn"><span class="vol" data-size="qkv">—</span></div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">③ 拆成 56 个头</div><div class="bv" data-shape="l3heads">—</div><div class="bn">只是 reshape，不复制</div></div>
+          <div class="arr">→</div>
+          <div class="box hot"><div class="bt">④ 注意力分数 S × S</div><div class="bv" data-shape="scores">—</div><div class="bn"><span class="vol warn" data-size="score">—</span> · 存不下</div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">⑤ 输出投影</div><div class="bv" data-shape="packed">—</div><div class="bn">56 头拼回 7168 → 5376</div></div>
+          <div class="arr">→</div>
+          <div class="box hot"><div class="bt">⑥ FFN 中段</div><div class="bv" data-shape="ffnMid">—</div><div class="bn"><span class="vol warn" data-size="ffn">—</span></div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">⑦ 回到主干</div><div class="bv" data-shape="packed">—</div><div class="bn">下一层看到的就是它</div></div>
+        </div>
+
+        <div class="big-num">
+          <div><div class="bt">序列长度 S</div><div class="bv" data-num="S">—</div><div class="bn">行</div></div>
+          <div><div class="bt">注意力对数 S²</div><div class="bv" data-num="pairs">—</div><div class="bn">亿对行两两相乘</div></div>
+          <div><div class="bt">若真把分数存下来</div><div class="bv" data-num="scoreGB">—</div><div class="bn">BF16 · 56 头 · 每层</div></div>
+          <div><div class="bt">所以实际实现</div><div class="bv">flash</div><div class="bn">分块算、不落盘</div></div>
+        </div>
+
+        <div class="callout">
+          <span class="ic">!</span>
+          <span><b>这就是为什么长视频贵。</b>主干宽度 5376 是固定的，涨的是 S：S 翻倍，注意力那一步变成 4 倍。上表那个 <span class="vol warn" data-size="score">—</span> 的矩阵在任何加速卡上都存不下，所以真实实现必须用 flash attention 分块融合——这也是官方在训练末期引入稀疏注意力的直接原因。</span>
+        </div>
+
+        <ul class="notes">
+          <li><b>数字的来历：</b>7168 = 56 头 × 128 维；28672 = 2 × 14336（SwiGLU 的 value ‖ gate）；5376 是主干宽度，50 层全程不变。</li>
+          <li><b>形状只在层内临时变大：</b>进 block 和出 block 的形状完全一样，所以你能把 block 摞 50 层而不用改任何尺寸。</li>
+          <li><b>想看接线：</b><a href="#fig3">图 3</a> 是这一层的端口级画法（含 AdaLN、RoPE、残差）。</li>
+        </ul>
+      </div>
+    </details>
+
+<!-- L4 -->
+    <details class="card lvl" id="lv-l4" data-level="l4">
+      <summary>
+        <span class="lvb">L4</span>
+        <h3>49 次循环 + 解码：视频真正被生成的地方<em>形状原地不动，只把噪声一步步挪成内容</em></h3>
+        <span class="tag core">采样</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0;font-size:12.5px;color:#4a5766">
+          整段视频并不是一次算出来的，而是<b>从一团纯噪声出发，重复同一件事</b>：跑一次 50 层得到"该往哪挪"，按 Euler 公式挪一小步，形状完全不变，再把新的 latent 喂回去。挪 <b data-num="evals">—</b> 次之后，噪声就变成了内容。
+        </p>
+        <figure class="fig" id="figL4">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 250" role="img" aria-label="L4 采样循环：latent 经过 50 层得到速度场，Euler 一步更新 latent，形状不变，重复若干次后解码">
+              <rect class="nd video" x="14" y="34" width="206" height="78" rx="11"/>
+              <text class="nt" x="117" y="60" text-anchor="middle">当前 latent（噪声）</text>
+              <text class="shn" x="117" y="82" text-anchor="middle" data-shape="vLat">—</text>
+              <text class="shn" x="117" y="99" text-anchor="middle" data-shape="aLat">—</text>
+
+              <path class="eg base" d="M224,73 H254" marker-end="url(#ar)"/>
+              <rect class="nd core" x="258" y="34" width="228" height="78" rx="11"/>
+              <text class="nt" x="372" y="60" text-anchor="middle">50 层 × 1 次 forward</text>
+              <text class="ns" x="372" y="81" text-anchor="middle">形状不变 (1, S, 5376)</text>
+              <text class="ns" x="372" y="99" text-anchor="middle">成本最高的一步</text>
+
+              <path class="eg base" d="M490,73 H520" marker-end="url(#ar)"/>
+              <rect class="nd out" x="524" y="34" width="228" height="78" rx="11"/>
+              <text class="nt" x="638" y="60" text-anchor="middle">输出头 → 速度场 v</text>
+              <text class="shn" x="638" y="82" text-anchor="middle" data-shape="velV">—</text>
+              <text class="shn" x="638" y="99" text-anchor="middle" data-shape="velA">—</text>
+
+              <path class="eg base" d="M756,73 H786" marker-end="url(#ar)"/>
+              <rect class="nd cond" x="790" y="34" width="238" height="78" rx="11"/>
+              <text class="nt" x="909" y="60" text-anchor="middle">Euler 挪一步</text>
+              <text class="ns" x="909" y="81" text-anchor="middle">x ← r·x + (1−r)·x̂₀</text>
+              <text class="ns" x="909" y="99" text-anchor="middle">只改数值，不改形状</text>
+
+              <path class="eg base" d="M1032,73 H1062" marker-end="url(#ar)"/>
+              <rect class="nd video" x="1066" y="34" width="200" height="78" rx="11"/>
+              <text class="nt" x="1166" y="60" text-anchor="middle">新 latent</text>
+              <text class="shn" x="1166" y="82" text-anchor="middle" data-shape="vLat2">—</text>
+              <text class="shn" x="1166" y="99" text-anchor="middle">和进来时一模一样</text>
+
+              <path class="eg base dash" d="M1166,116 V166 H117 V116" marker-end="url(#ar)"/>
+              <rect x="500" y="153" width="300" height="26" rx="13" fill="#fff" stroke="#e3e8ef"/>
+              <text class="ns" x="650" y="171" text-anchor="middle">重复 <tspan style="font-family:var(--mono)" data-num="evals">—</tspan> 次（σ 从 1 走到 0）</text>
+
+              <text class="ns" x="640" y="212" text-anchor="middle" fill="#8794a3">条件行（关键帧 / 参考）在这条循环里一直不动，只被"看"，不被改</text>
+            </svg>
+          </div>
+          <figcaption>L4 · 循环体里输入输出的形状完全相同：<code class="mono" data-shape="vLat">—</code> 与 <code class="mono" data-shape="aLat">—</code>。真正变化的只有数值，以及它们"有多接近最终画面"。</figcaption>
+        </figure>
+
+        <details class="sub">
+          <summary><span class="dchev">▸</span>展开：输出头 → 速度场，75434 行是怎么变成 72576×96 和 810×32 的</summary>
+          <div class="sub-b">
+            <figure class="fig" id="figL4head">
+              <div class="diagram">
+                <svg viewBox="0 0 1280 330" role="img" aria-label="输出头：整条序列先过最后一次 AdaLN，再分两个线性头输出 96 维与 32 维，按 tag 取生成行，散回 latent 网格">
+                  <rect class="nd core" x="14" y="100" width="196" height="120" rx="11"/>
+                  <text class="nt" x="112" y="132" text-anchor="middle">末层 hidden</text>
+                  <text class="shn" x="112" y="156" text-anchor="middle" data-shape="packed">—</text>
+                  <text class="ns" x="112" y="180" text-anchor="middle">三种模态都在这一条上</text>
+
+                  <rect class="nd cond" x="246" y="100" width="180" height="120" rx="11"/>
+                  <text class="nt" x="336" y="132" text-anchor="middle">norm_out + AdaLN</text>
+                  <text class="ns" x="336" y="156" text-anchor="middle">逐行 shift / scale</text>
+                  <text class="ns" x="336" y="178" text-anchor="middle">按 (噪声档位, 模态) 查表</text>
+
+                  <rect class="nd video" x="470" y="38" width="250" height="104" rx="11"/>
+                  <text class="nt" x="595" y="66" text-anchor="middle">视频头 · Linear</text>
+                  <text class="ns" x="595" y="88" text-anchor="middle">5376 → 96</text>
+                  <text class="ns" x="595" y="110" text-anchor="middle">96 = 24 通道 × 1 × 2 × 2</text>
+
+                  <rect class="nd audio" x="470" y="190" width="250" height="104" rx="11"/>
+                  <text class="nt" x="595" y="218" text-anchor="middle">音频头 · Linear</text>
+                  <text class="ns" x="595" y="240" text-anchor="middle">5376 → 32</text>
+                  <text class="ns" x="595" y="262" text-anchor="middle">32 = 音频 latent 通道数</text>
+
+                  <rect class="nd core" x="760" y="38" width="210" height="104" rx="11"/>
+                  <text class="nt" x="865" y="66" text-anchor="middle">只取生成行</text>
+                  <text class="ns" x="865" y="88" text-anchor="middle">index_select tag = 0</text>
+                  <text class="ns" x="865" y="110" text-anchor="middle">视频行 <tspan data-num="Nv">—</tspan> / <tspan data-num="S">—</tspan></text>
+
+                  <rect class="nd core" x="760" y="190" width="210" height="104" rx="11"/>
+                  <text class="nt" x="865" y="218" text-anchor="middle">只取生成行</text>
+                  <text class="ns" x="865" y="240" text-anchor="middle">index_select tag = 2</text>
+                  <text class="ns" x="865" y="262" text-anchor="middle">音频行 <tspan data-num="Na">—</tspan></text>
+
+                  <rect class="nd out" x="1010" y="38" width="256" height="104" rx="11"/>
+                  <text class="nt" x="1138" y="66" text-anchor="middle">速度场 v（视频）</text>
+                  <text class="shn" x="1138" y="90" text-anchor="middle" data-shape="velV">—</text>
+                  <text class="ns" x="1138" y="112" text-anchor="middle">散回 <tspan data-shape="vLat">—</tspan></text>
+
+                  <rect class="nd out" x="1010" y="190" width="256" height="104" rx="11"/>
+                  <text class="nt" x="1138" y="218" text-anchor="middle">速度场 v（音频）</text>
+                  <text class="shn" x="1138" y="242" text-anchor="middle" data-shape="velA">—</text>
+                  <text class="ns" x="1138" y="262" text-anchor="middle">散回 <tspan data-shape="aLat">—</tspan></text>
+
+                  <path class="eg base" d="M212,160 H242" marker-end="url(#ar)"/>
+                  <path class="eg base" d="M426,160 H448 V90 H464" marker-end="url(#ar)"/>
+                  <path class="eg base" d="M426,160 H448 V242 H464" marker-end="url(#ar)"/>
+                  <path class="eg video" d="M724,90 H754" marker-end="url(#arV)"/>
+                  <path class="eg audio" d="M724,242 H754" marker-end="url(#arA)"/>
+                  <path class="eg video" d="M974,90 H1004" marker-end="url(#arV)"/>
+                  <path class="eg audio" d="M974,242 H1004" marker-end="url(#arA)"/>
+
+                  <text class="ns" x="640" y="318" text-anchor="middle" fill="#8794a3">两个头都对整条序列的 <tspan data-num="S">—</tspan> 行算一遍，再按 tag 只留下 <tspan data-num="Nv">—</tspan> + <tspan data-num="Na">—</tspan> 行，其余行的输出直接丢弃</text>
+                </svg>
+              </div>
+              <figcaption>输出头 · 一次 forward 的最后一步：<b>整条序列先过最后一次 AdaLN</b>（<span class="mono">final_adaln_out = 10752 = 2 × 5376</span>），然后分成两个线性头——一个把 5376 维压成 96 维（视频行），一个压成 32 维（音频行）。</figcaption>
+            </figure>
+
+            <div class="tbody-wrap">
+              <table class="tbl">
+                <thead><tr><th>输出头</th><th>权重形状</th><th>每行输出</th><th>这 96 / 32 维是什么</th><th>取哪些行</th></tr></thead>
+                <tbody>
+                  <tr>
+                    <td class="k">视频头 <span class="mono">proj_out</span></td>
+                    <td class="s">5376 → 96</td>
+                    <td class="s">96 个数字</td>
+                    <td class="k">一行覆盖 <b>时间 1 帧 × 空间 2×2 个 latent 点 × 24 通道</b>，所以 24×1×2×2 = 96；这 96 个数就是这一小块该往哪挪</td>
+                    <td class="k"><span class="mono">token_tags = 0</span></td>
+                  </tr>
+                  <tr>
+                    <td class="k">音频头 <span class="mono">audio_proj_out</span></td>
+                    <td class="s">5376 → 32</td>
+                    <td class="s">32 个数字</td>
+                    <td class="k">音频行<b>不打包</b>：一个时间步就是一行，32 个通道原样输出，所以就是 32</td>
+                    <td class="k"><span class="mono">token_tags = 2</span>（目标音频）</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <ul class="notes">
+              <li><b>为什么是「对全序列算，再挑行」：</b>两个头都只是普通线性层，对 <b data-num="S">—</b> 行全算一遍约 <b data-num="headGflops">—</b> GFLOPs，只占一次 forward（约 <b data-num="fwdTflops">—</b> TFLOPs）的 <b data-num="headPct">—</b>，换来 kernel 形状规整；数学上等价于先挑行再算。</li>
+              <li><b>数字对得上吗：</b>视频 <b data-num="Nv">—</b> 行 × 96 = 6,967,296，正好等于 <code class="mono">24 × 72 × 48 × 84</code>；音频 <b data-num="Na">—</b> 行 × 32 = 25,920 = <code class="mono">2 × 32 × 405</code>。一个数字不多、一个不少，说明 patchify 完全可逆。</li>
+              <li><b>输出的是速度场 v，不是噪声也不是画面：</b>它只回答"往哪个方向挪、挪多快"，真正的干净估计要用 <code class="mono">x̂₀ = x_t + σ·v</code> 现算，再混一步得到下一个 latent。</li>
+              <li><b>被丢掉的行：</b>文本行没有输出头；关键帧 / 参考条件行也过同一组头，但结果直接丢弃——它们每一步都保持原样，只参与注意力。</li>
+            </ul>
+          </div>
+        </details>
+
+        <div class="strip">
+          <div class="box"><div class="bt">循环结束后</div><div class="bv" data-shape="latOut">—</div><div class="bn">干净的视频 latent</div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">VisualVAE 解码</div><div class="bv" data-shape="vPix">—</div><div class="bn"><b data-num="frames">—</b> 帧 RGB 像素</div></div>
+          <div class="arr">+</div>
+          <div class="box"><div class="bt">AudioVAE 解码</div><div class="bv" data-shape="aWave">—</div><div class="bn">32 kHz 立体声</div></div>
+          <div class="arr">→</div>
+          <div class="box cool"><div class="bt">封装</div><div class="bv">mp4</div><div class="bn"><span data-shape="mp4">—</span></div></div>
+        </div>
+
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>「生成视频」= <b data-num="evals">—</b> 次<b>形状完全相同</b>的 forward，每次只把 latent 挪一小步；最后才用 VAE 把 latent 一次性摊开成 <b data-num="frames">—</b> 帧画面和 <b data-num="sampleCount">—</b> 个音频采样点。噪声里没有"半个视频"，只有一步步靠近的潜变量。</span>
+        </div>
+      </div>
+    </details>
+
+<!-- 台账 -->
+    <div class="sec" id="ledger">附 · 21 步 Shape 台账（跟着当前参数实时重算）</div>
+    <section class="panel" style="padding:14px 15px">
+      <p style="margin:0 0 10px;font-size:12.5px;color:#4a5766">
+        把前面 5 层合起来，从「一句话」到「mp4」正好 <b>21 次形状变化</b>。改左上角任意参数，这张表里的形状、行数、显存规模都会一起变——你可以拿它当核对清单：任何一步对不上，就说明理解有偏差。
+      </p>
+      <div class="tbody-wrap">
+        <table class="ledger">
+          <thead>
+            <tr><th>#</th><th>层</th><th>这一步在做什么</th><th>形状变化（输入 → 输出）</th><th>规模</th><th>为什么是这个数</th></tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+      <div class="hintline" style="margin-top:9px">
+        规模列：主干张量按 <b>bf16（每数字 2 字节）</b> 估算，像素按 uint8、音频按 int16；只算"一次 forward 里同时在显存里的那一份"，不含 50 层累计。
+      </div>
+    </section>
+    </div>
+
+    <div class="sec">A · 生词表与直觉（读 L0–L4 时遇到不认识的词，就回来查这里）</div>
+    <section class="panel" style="padding:15px 16px">
+      <h2 style="margin-bottom:11px">先认识 6 个词，后面就都能看懂</h2>
+      <div class="gloss">
+        <div><b>latent（潜变量）</b><span>压缩后的数据。视频的 latent 是一串浮点数（例如 24×72×48×84），不是画面。</span></div>
+        <div><b>token / 行</b><span>模型真正处理的最小单位。1 个视频行 ≈ 32×32 像素 × 4 帧，带 96 个数字。</span></div>
+        <div><b>packed 序列</b><span>把文本、音频、视频的所有 token 拼成一条长序列；模型全程只看到这一条。</span></div>
+        <div><b>VAE</b><span>负责「压缩 / 还原」的卷积网络：编码把像素压成 latent，解码把 latent 还原成像素。</span></div>
+        <div><b>AdaLN</b><span>时间步与模态的「旋钮」：每层给每一行不同的缩放 / 平移，模型靠它知道「现在多吵、这行是什么」。</span></div>
+        <div><b>σ（噪声水平）</b><span>1 = 纯噪声，0 = 干净。所谓生成，就是把 σ 从 1 走到 0。</span></div>
+      </div>
+    </section>
+
+    <!-- 图 1 端到端 -->
+    <details class="card" open>
+      <summary>
+        <span class="idx">图</span>
+        <h3>端到端架构：一条 packed 序列走完全程<em>从自由形态输入到 mp4</em></h3>
+        <span class="tag core">总览</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <figure class="fig" id="fig1">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 1075" role="img" aria-label="MiniMax-H3 端到端架构图：三条编码通路汇入 packed 序列，经 50 层单流 Transformer 与双头输出，再双 VAE 解码">
+              <text class="et" x="186" y="26" text-anchor="middle" fill="#b85f14">VIDEO / 视觉</text>
+              <text class="et" x="510" y="26" text-anchor="middle" fill="#0b8163">AUDIO / 音频</text>
+              <text class="et" x="834" y="26" text-anchor="middle" fill="#2f6fed">TEXT / 文本</text>
+              <text class="et" x="1126" y="26" text-anchor="middle" fill="#6d4ce0">IDX + TIME / 控制面</text>
+
+              <!-- row 1 -->
+              <rect class="nd video" x="36" y="40" width="300" height="46" rx="9"/>
+              <text class="nt" x="186" y="69" text-anchor="middle">视频 / 首尾帧 / 参考视频</text>
+              <rect class="nd audio" x="360" y="40" width="300" height="46" rx="9"/>
+              <text class="nt" x="510" y="69" text-anchor="middle">立体声波形 32 kHz</text>
+              <rect class="nd text" x="684" y="40" width="300" height="46" rx="9"/>
+              <text class="nt" x="834" y="69" text-anchor="middle">IR 文本（含 &lt;d&gt; 台词）</text>
+              <rect class="nd cond" x="1008" y="40" width="236" height="46" rx="9"/>
+              <text class="nt" x="1126" y="69" text-anchor="middle">idx：tag / t_idx / pos</text>
+
+              <!-- row 2 -->
+              <rect class="nd video" x="36" y="124" width="300" height="58" rx="9"/>
+              <text class="nt" x="186" y="150" text-anchor="middle">VisualVAE encode</text>
+              <text class="ns" x="186" y="169" text-anchor="middle">f16t4d24 · 16× / 4× · 24 ch</text>
+              <rect class="nd audio" x="360" y="124" width="300" height="58" rx="9"/>
+              <text class="nt" x="510" y="150" text-anchor="middle">AudioVAE encode</text>
+              <text class="ns" x="510" y="169" text-anchor="middle">40 latent/s · 32 ch</text>
+              <rect class="nd text" x="684" y="124" width="300" height="58" rx="9"/>
+              <text class="nt" x="834" y="150" text-anchor="middle">H3-Encoder：Qwen3-VL-32B</text>
+              <text class="ns" x="834" y="169" text-anchor="middle">第 50 层 → (1, n_t, 5120)</text>
+              <rect class="nd cond" x="1008" y="124" width="236" height="58" rx="9"/>
+              <text class="nt" x="1126" y="150" text-anchor="middle">time_embedder（fp32）</text>
+              <text class="ns" x="1126" y="169" text-anchor="middle">unique t → [t, 2688]</text>
+
+              <!-- row 3 -->
+              <rect class="nd video" x="36" y="216" width="300" height="58" rx="9"/>
+              <text class="nt" x="186" y="242" text-anchor="middle">patchify 1×2×2 + proj_in</text>
+              <text class="ns" x="186" y="261" text-anchor="middle">(n_v, 96) → (n_v, d) · fp32→bf16</text>
+              <rect class="nd audio" x="360" y="216" width="300" height="58" rx="9"/>
+              <text class="nt" x="510" y="242" text-anchor="middle">channel-major + audio_proj_in</text>
+              <text class="ns" x="510" y="261" text-anchor="middle">(n_a, 32) → (n_a, d)</text>
+              <rect class="nd text" x="684" y="216" width="300" height="58" rx="9"/>
+              <text class="nt" x="834" y="242" text-anchor="middle">token_refiner ×2</text>
+              <text class="ns" x="834" y="261" text-anchor="middle">(n_t, d) · bf16</text>
+              <rect class="nd cond" x="1008" y="216" width="236" height="58" rx="9"/>
+              <text class="nt" x="1126" y="242" text-anchor="middle">AdaLN 查表：6 × d × 3</text>
+              <text class="ns" x="1126" y="261" text-anchor="middle">= 96768 个调制量 / 层</text>
+
+              <!-- lane arrows -->
+              <path class="eg video" d="M186,86 V120" marker-end="url(#arV)"/>
+              <path class="eg video" d="M186,182 V212" marker-end="url(#arV)"/>
+              <path class="eg video" d="M186,274 V316" marker-end="url(#arV)"/>
+              <path class="eg audio" d="M510,86 V120" marker-end="url(#arA)"/>
+              <path class="eg audio" d="M510,182 V212" marker-end="url(#arA)"/>
+              <path class="eg audio" d="M510,274 V316" marker-end="url(#arA)"/>
+              <path class="eg text" d="M834,86 V120" marker-end="url(#arT)"/>
+              <path class="eg text" d="M834,182 V212" marker-end="url(#arT)"/>
+              <path class="eg text" d="M834,274 V316" marker-end="url(#arT)"/>
+              <path class="eg ctrl" d="M1126,182 V212" marker-end="url(#arP)"/>
+              <path class="eg ctrl" d="M1126,274 V296 H1262 V496 H1248" marker-end="url(#arP)"/>
+              <path class="eg ctrl" d="M1008,86 V96 H992 V312 H1036 V316" marker-end="url(#arP)"/>
+
+              <text class="el" x="196" y="300">(n_v, 96)</text>
+              <text class="el" x="520" y="300">(n_a, 32)</text>
+              <text class="el" x="844" y="300">(n_t, d)</text>
+              <text class="el" x="984" y="300" text-anchor="end">(L)</text>
+              <text class="el" x="1200" y="292" text-anchor="middle">adaln_input →</text>
+
+              <!-- packed -->
+              <rect class="nd core" x="36" y="320" width="1208" height="76" rx="10"/>
+              <text class="nt" x="640" y="352" text-anchor="middle">按行 index_copy 写入 packed 序列</text>
+              <text class="ns" x="640" y="376" text-anchor="middle">(1, L, d) · bf16 · 无 padding · 一个请求 = 一个 attention document</text>
+              <path class="eg base" d="M640,396 V426" marker-end="url(#ar)"/>
+              <text class="el" x="650" y="416">(1, L, d)</text>
+
+              <!-- transformer -->
+              <rect x="48" y="442" width="1208" height="120" rx="10" fill="none" stroke="#e8edf4"/>
+              <rect x="42" y="436" width="1208" height="120" rx="10" fill="none" stroke="#eef2f7"/>
+              <rect class="nd core" x="36" y="430" width="1208" height="120" rx="10"/>
+              <text class="nt" x="640" y="470" text-anchor="middle">H3-Omni-Transformer × 50 层（单流 · 无 cross-attention）</text>
+              <text class="ns" x="640" y="494" text-anchor="middle">d = 5376 · 56 heads × 128 · FFN 14336 · 逐行 AdaLN + MM-RoPE（旋转 96/128 维）</text>
+              <text class="ns" x="640" y="516" text-anchor="middle">full self-attention over 一条序列：O(L²) —— 物化不可能，必须 flash / 融合</text>
+
+              <path class="eg base" d="M640,550 V578" marker-end="url(#ar)"/>
+              <text class="el" x="650" y="570">hidden (1, L, d)</text>
+
+              <!-- norm out -->
+              <rect class="nd core" x="440" y="582" width="400" height="64" rx="9"/>
+              <text class="nt" x="640" y="612" text-anchor="middle">norm_out：RMSNorm + 逐行 AdaLN</text>
+              <text class="ns" x="640" y="632" text-anchor="middle">2 × d = 10752 个调制 → 投影到 fp32</text>
+
+              <path class="eg base" d="M600,646 V672 H340 V686" marker-end="url(#ar)"/>
+              <path class="eg base" d="M680,646 V672 H940 V686" marker-end="url(#ar)"/>
+
+              <!-- heads -->
+              <rect class="nd video" x="150" y="690" width="380" height="64" rx="9"/>
+              <text class="nt" x="340" y="720" text-anchor="middle">proj_out：5376 → 96（fp32）</text>
+              <text class="ns" x="340" y="740" text-anchor="middle">index_select 视频目标行 → (n_v, 96)</text>
+              <rect class="nd audio" x="750" y="690" width="380" height="64" rx="9"/>
+              <text class="nt" x="940" y="720" text-anchor="middle">audio_proj_out：5376 → 32</text>
+              <text class="ns" x="940" y="740" text-anchor="middle">取全部音频行 → (n_a, 32)</text>
+
+              <path class="eg video" d="M340,754 V772 H520 V796" marker-end="url(#arV)"/>
+              <path class="eg audio" d="M940,754 V772 H760 V796" marker-end="url(#arA)"/>
+
+              <!-- scheduler -->
+              <rect class="nd cond" x="380" y="800" width="460" height="64" rx="9"/>
+              <text class="nt" x="610" y="830" text-anchor="middle">Euler 一步（video shift 12 / audio shift 3）</text>
+              <text class="ns" x="610" y="850" text-anchor="middle">只更新生成行；条件行钉在 t = 0.999 / 1.0</text>
+
+              <path class="eg ctrl dash" d="M840,832 H1180 V554" marker-end="url(#arP)"/>
+              <text class="el" x="1190" y="700" text-anchor="end">× steps 回灌</text>
+
+              <path class="eg base" d="M450,864 V896" marker-end="url(#ar)"/>
+              <path class="eg base" d="M800,864 V896" marker-end="url(#ar)"/>
+              <text class="el" x="458" y="886">latents</text>
+              <text class="el" x="808" y="886">audio latents</text>
+
+              <!-- decoders -->
+              <rect class="nd video" x="150" y="900" width="380" height="64" rx="9"/>
+              <text class="nt" x="340" y="930" text-anchor="middle">VisualVAE decode（ViT 解码器）</text>
+              <text class="ns" x="340" y="950" text-anchor="middle">→ (1, 3, F, H, W) 像素帧</text>
+              <rect class="nd audio" x="750" y="900" width="380" height="64" rx="9"/>
+              <text class="nt" x="940" y="930" text-anchor="middle">AudioVAE decode</text>
+              <text class="ns" x="940" y="950" text-anchor="middle">→ (1, 2, S_a) @ 32 kHz</text>
+
+              <path class="eg base" d="M340,964 V972 H560 V976" marker-end="url(#ar)"/>
+              <path class="eg base" d="M940,964 V972 H660 V976" marker-end="url(#ar)"/>
+
+              <!-- mux -->
+              <rect class="nd out" x="380" y="980" width="460" height="56" rx="9"/>
+              <text class="nt" x="610" y="1014" text-anchor="middle">封装：mp4（24 fps H.264 + AAC 32 kHz stereo）</text>
+            </svg>
+          </div>
+          <figcaption>
+            图 1 · 请求级总览。四条通路（视频 / 音频 / 文本 / 控制面）在 <b>packed</b> 处汇合，之后只有一条序列在流动；
+            解码端再按行的归属分流回像素与波形。虚线框是每请求预计算一次的控制量，不需要每步重算。
+          </figcaption>
+        </figure>
+        <div class="dgcap">
+          当前算例：L = <b data-num="S">—</b> = text <b data-num="Nt">—</b> + audio <b data-num="Na">—</b> + video <b data-num="Nv">—</b>（+ 条件行 <b data-num="condV">—</b> / <b data-num="condA">—</b>）。
+        </div>
+      </div>
+    </details>
+
+    <div class="sec">B · 跟着一条数据走一遍（上面的文字版补充：10 个动作）</div>
+    <details class="card" open id="journey">
+      <summary>
+        <span class="idx">走</span>
+        <h3>10 步文字版走读：从一句话到 mp4<em>和上面 L1 → L4 一一对应；默认算例 10 s · 768p · 16:9 · 2048 token</em></h3>
+        <span class="tag core">入门</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <ol class="journey">
+          <li>
+            <div class="jn">1</div>
+            <div class="jt"><b>你给的是文字和图片</b><span>文本进 tokenizer 变成 token id；图片保持像素。此刻还没有任何「视频」存在。</span></div>
+            <div class="js"><code class="sh text">字符串</code><code class="sh video" data-shape="vPix">—</code></div>
+          </li>
+          <li>
+            <div class="jn">2</div>
+            <div class="jt"><b>图片先被「压缩」</b><span>VisualVAE 把每 16×16 像素压成 1 个点、每 4 帧留 1 帧，每个点 24 个通道。1344×768 &amp; 243 帧 → 84×48 &amp; 72 帧。</span></div>
+            <div class="js"><code class="sh video" data-shape="vLat">—</code></div>
+          </li>
+          <li>
+            <div class="jn">3</div>
+            <div class="jt"><b>再切成 token（行）</b><span>每 2×2 个点（正好 32×32 像素）加 4 帧合成 1 行，每行 96 个数字。视频一共 <b data-num="Nv">—</b> 行。</span></div>
+            <div class="js"><code class="sh video" data-shape="vRows">—</code></div>
+          </li>
+          <li>
+            <div class="jn">4</div>
+            <div class="jt"><b>文字变成向量</b><span><b data-num="Nt">—</b> 个词 → 同样多的 5120 维向量（Qwen3-VL-32B 第 50 层）→ 投影到 5376 维。</span></div>
+            <div class="js"><code class="sh text" data-shape="txtEmb">—</code><code class="sh text" data-shape="txtRows">—</code></div>
+          </li>
+          <li>
+            <div class="jn">5</div>
+            <div class="jt"><b>音频压成「每秒 40 个」</b><span>32 kHz 波形 → 每秒 40 个 latent、每个 32 维；左右声道各一块，共 <b data-num="Na">—</b> 行。</span></div>
+            <div class="js"><code class="sh audio" data-shape="aLat">—</code><code class="sh audio" data-shape="aRows">—</code></div>
+          </li>
+          <li>
+            <div class="jn">6</div>
+            <div class="jt"><b>拼成一条长序列</b><span>文本 <b data-num="Nt">—</b> + 音频 <b data-num="Na">—</b> + 视频 <b data-num="Nv">—</b> = <b data-num="S">—</b> 行（有关键帧 / 参考时再加条件行）。这是模型唯一看到的东西。</span></div>
+            <div class="js"><code class="sh core" data-shape="packed">—</code></div>
+          </li>
+          <li>
+            <div class="jn">7</div>
+            <div class="jt"><b>50 层反复「互相看」</b><span>每层 56 个注意力头让所有行互相注意，再过 FFN；<b>形状从头到尾不变</b>，变的只是数值。</span></div>
+            <div class="js"><code class="sh core" data-shape="blkOut">—</code></div>
+          </li>
+          <li>
+            <div class="jn">8</div>
+            <div class="jt"><b>两个头给出「该往哪挪」</b><span>视频行每行输出 96 个数字（这一小块该怎么改），音频行输出 32 个。</span></div>
+            <div class="js"><code class="sh video" data-shape="velV">—</code><code class="sh audio" data-shape="velA">—</code></div>
+          </li>
+          <li>
+            <div class="jn">9</div>
+            <div class="jt"><b>重复 <span data-num="evals">—</span> 次，噪声就变成内容</b><span>每次按 σ 从 1 往 0 挪一小步；条件行（关键帧、参考）固定在原地不动。</span></div>
+            <div class="js"><code class="sh video" data-shape="latOut">—</code><code class="sh audio" data-shape="audOut">—</code></div>
+          </li>
+          <li>
+            <div class="jn">10</div>
+            <div class="jt"><b>解码成画面和声音</b><span>VisualVAE 把 latent 还原成像素、AudioVAE 还原成波形，封装成 mp4。</span></div>
+            <div class="js"><code class="sh video" data-shape="pixOut">—</code><code class="sh audio" data-shape="wavOut">—</code></div>
+          </li>
+        </ol>
+        <div class="hintline" style="margin-top:2px">想看清模块之间怎么连 → 往下看 <a href="#fig1">图 1</a>；想查确切数字 → <a href="#shapeTable">Shape 速查表</a>；想懂公式 → <a href="#calc">C 部分</a>（默认折叠）。</div>
+      </div>
+    </details>
+
+    <!-- 00 端到端速览 -->
+    <details class="card" open id="shapeTable">
+      <summary>
+        <span class="idx">00</span>
+        <h3>端到端 Shape 速览（组件级附录）<em>按左侧参数实时计算；按「阶段」而不是按「层级」列</em></h3>
+        <span class="tag core">主线</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>#</th><th>阶段</th><th>张量</th><th>shape</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td class="k">用户输入</td><td>文本 / 图片 / 视频 / 音频</td><td class="s" data-shape="raw">—</td><td>长度不定；参考文件 ≤ 12 个</td></tr>
+              <tr><td>2</td><td class="k">Context-IR</td><td>结构化 IR 文本</td><td class="s">字符串（≈ N<sub>t</sub> token）</td><td>闭源；把多模态上下文序列化成 H3 可读形式</td></tr>
+              <tr><td>3</td><td class="k">Tokenizer</td><td>input_ids</td><td class="s" data-shape="txtIds">—</td><td>Qwen2TokenizerFast + H3 特制 token（<code>&lt;d&gt;</code> 等）</td></tr>
+              <tr><td>4</td><td class="k">H3-Encoder（Qwen3-VL-32B, 第 50 层）</td><td>prompt_embeds</td><td class="s" data-shape="txtEmb">—</td><td>取 hidden_states[50]，不是最后一层</td></tr>
+              <tr><td>5</td><td class="k">目标视频画布</td><td>RGB 像素</td><td class="s" data-shape="vPix">—</td><td>短边 768、面积上限 768×1344、两轴取 32 倍数</td></tr>
+              <tr><td>6</td><td class="k">VisualVAE encode</td><td>视频 latent</td><td class="s" data-shape="vLat">—</td><td>空间 16×、时间 4×、24 通道</td></tr>
+              <tr><td>7</td><td class="k">patchify 1×2×2</td><td>视频行</td><td class="s" data-shape="vRows">—</td><td>24×1×2×2 = 96 维/行</td></tr>
+              <tr><td>8</td><td class="k">AudioVAE encode</td><td>音频 latent → 行</td><td class="s" data-shape="aRows">—</td><td>32 kHz、40 latent/s、32 通道、channel-major</td></tr>
+              <tr><td>9</td><td class="k">打包 packed</td><td>单条序列</td><td class="s" data-shape="packed">—</td><td>[text | 条件 | 目标音频 | 目标视频]</td></tr>
+              <tr><td>10</td><td class="k">DiT 单层</td><td>Q / K / V</td><td class="s" data-shape="qkv">—</td><td>56×128 = 7168 &gt; hidden 5376</td></tr>
+              <tr><td>11</td><td class="k">DiT 单层</td><td>attention scores</td><td class="s" data-shape="scores">—</td><td>必须 flash / 融合，物化不可能</td></tr>
+              <tr><td>12</td><td class="k">输出头</td><td>速度场（video / audio）</td><td class="s" data-shape="vel">—</td><td>只对生成行取值</td></tr>
+              <tr><td>13</td><td class="k">采样结束</td><td>latents</td><td class="s" data-shape="latOut">—</td><td>Euler：<span data-num="evals">—</span> 次 forward（video shift 12 / audio shift 3）</td></tr>
+              <tr><td>14</td><td class="k">双 VAE 解码</td><td>像素 + 波形</td><td class="s" data-shape="decoded">—</td><td>ViT 解码器 + DAC 系音频解码器</td></tr>
+              <tr><td>15</td><td class="k">封装</td><td>mp4</td><td class="s" data-shape="mp4">—</td><td>24 fps H.264 + AAC 32 kHz stereo</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">!</span><span>表中 <span data-num="S">—</span> 个 token 是<b>一条</b>序列；H3 不做 padding，也不做 per-modality 分块——一次请求 = 一个 attention document，batch 轴只是复制。</span></div>
+      </div>
+    </details>
+
+    <details class="card" open id="change">
+      <summary>
+        <span class="idx">变</span>
+        <h3>输入改了，Shape 怎么变<em>三个数决定整条序列</em></h3>
+        <span class="tag core">速查</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="callout green"><span class="ic">Σ</span><span>不论哪种输入，序列长度只有三个来源：<b>文本 token 数</b> + <b>条件行</b> + <b>目标视频行与目标音频行</b>。其中视频行 = latent 帧数 × (H/32) × (W/32)，音频行 = 2 × 40 × 秒数。</span></div>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>你改的</th><th>中间量怎么变</th><th>对 Shape 的影响</th></tr></thead>
+            <tbody>
+              <tr><td class="k">时长 5 s → 15 s</td><td>帧数向上取到 <span class="mono">17n+5</span>，latent 帧 = <span class="mono">5n+2</span></td><td>视频行 = latent 帧 × 每帧行数。5 s → 124 帧 → 37 帧 → 37296 行；14.4 s → 345 帧 → 102 帧 → 102816 行</td></tr>
+              <tr><td class="k">画幅 16:9 → 1:1</td><td>短边仍 768，受面积上限与 32 倍数约束</td><td>每帧行数 (H/32)×(W/32)：1344×768 → 24×42 = 1008；768×768 → 24×24 = 576（少 43%）</td></tr>
+              <tr><td class="k">短边 768 → 512</td><td>画布整体缩小</td><td>16:9 下每帧行数 1008 → 448；latent 帧数不变</td></tr>
+              <tr><td class="k">文本 2048 → 8192</td><td>线性</td><td>序列长度直接 +6144，其他行不变</td></tr>
+              <tr><td class="k">加 1 张关键帧</td><td>多 1 个 latent 帧的条件行</td><td>+1008 行（tag = 0，t = 0.999，每步不更新）</td></tr>
+              <tr><td class="k">加 1 段 5 s 参考视频</td><td>37 个 latent 帧 + 音轨</td><td>+37296 行视频条件；带音轨再加 +414 行音频条件</td></tr>
+              <tr><td class="k">σ 网格 50 → 20</td><td>只改调度，不改数据</td><td>行数与 shape 全不变；forward 49 → 19，算力同比下降</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">!</span><span>最重要的一条：<b>改分辨率只影响「每帧行数」，改时长只影响「latent 帧数」，改文本只影响「文本行」</b>——三者相乘 / 相加就得到序列长度 S，不需要重新理解网络。</span></div>
+      </div>
+    </details>
+
+    <div class="sec">C · 公式与细节（想深究再展开）</div>
+
+    <!-- 算 计算流程 -->
+    <details class="card" open id="calc">
+      <summary>
+        <span class="idx">算</span>
+        <h3>计算流程：每一步到底在算什么<em>公式级走查 + 一个带具体数字的 Euler 例子</em></h3>
+        <span class="tag core">原理</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="callout violet"><span class="ic">!</span><span><b>先破一个误解：</b>H3 不是把输入图片「变形 / 插帧」成视频。视频是从<b>纯高斯噪声</b>出发、在压缩的 latent 空间里一步步积分出来的；图片、文本、参考音视频只是<b>条件行</b>，它们参与每一步的注意力，改变的是「往哪个方向去噪」。</span></div>
+
+        <h4>① 三路数据 → 行：这里是「压缩」和「投影」，不是「理解」<em>形状见 00 表</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数据</th><th>进来时</th><th>中间做的运算</th><th>交给 Transformer 时</th></tr></thead>
+            <tbody>
+              <tr><td class="k">文本</td><td class="s">UTF-8 字符串</td><td>tokenizer → ids；Embedding 查表 E[ids] → 5120 维浮点；Qwen3-VL-32B 因果自注意力 + MLP 前向，取<b>第 50 层</b>；Linear 5120→5376；2 层 refiner（self-attn + SwiGLU）</td><td class="s">(n_t, 5376)</td></tr>
+              <tr><td class="k">图片 / 关键帧</td><td class="s">uint8 (H,W,3)</td><td>/255 + ImageNet 归一化 → 3D 因果卷积（空间 16×、时间 4×）→ 后验采样 → 24 通道 latent → 逐通道 (z−μ)/σ → patchify 重排 → Linear 96→5376</td><td class="s">(n_v, 5376)</td></tr>
+              <tr><td class="k">音频</td><td class="s">int16 立体声</td><td>重采样到 32 kHz → DAC 卷积编码（hop 800）→ 32 通道 × 40 Hz → 标准化 → channel-major 展平 → Linear 32→5376</td><td class="s">(n_a, 5376)</td></tr>
+              <tr><td class="k">时间步</td><td class="s">标量 t ∈ [0,1]</td><td>256 维 sin/cos 特征 → MLP(5376) → 2688 维；每层再投影成 96768 个调制量</td><td class="s">t_emb (·, 2688)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">↳</span><span>一个直觉锚点：<b>每个视频行 ≈ 32×32 像素 × 4 帧</b>（VAE 空间 16×、再 patch 2×；时间 4×）。所以几万行就够覆盖 243 帧的画面——模型从不逐像素、也不逐帧计算。</span></div>
+
+        <h4>② 时间步怎么影响每一层：AdaLN 是唯一入口</h4>
+        <div class="eq">t ∈ [0,1]（t = 1 干净） → 256 维 sin/cos → MLP(5376) → <b>t_emb [2688]</b>
+每层：W_adaln : 2688 → 6 × 5376 × 3 = <b>96768</b>
+      按 (timestep_index, modality_tag) 取一行 → scale / shift / gate 各两组
+
+h = RMSNorm(x) ⊙ (1 + scale) + shift        <i>逐行调制，不是逐层常数</i>
+x ← x + gate_msa ⊙ Attn(h)                  <i>FFN 同理，只是换另一组 scale/shift/gate</i></div>
+
+        <h4>③ 50 层里每层做什么<em>形状从头到尾是 (1, L, 5376)，变的只是数值</em></h4>
+        <div class="eq">Q, K, V = x · W_qkv          5376 → 7168（56 头 × 128）
+QK-RMSNorm(128)            每头独立归一化
+MM-RoPE                    旋转前 96 维 = 2 × 3 轴 × 16 频率
+S = Q · Kᵀ / √128 → softmax → ·V → 拼回 7168 → W_o → 5376
+FFN: h = silu(x·W_g) ⊙ (x·W_u)   各 14336 → W_d → 5376</div>
+
+        <h4>④ 采样：噪声如何一步步变成内容<em>生成真正发生在这里</em></h4>
+        <div class="eq">前向加噪   x_t = t·x₀ + (1 − t)·ε            t = 1 干净，t = 0 纯噪声
+网络输出   v  = <b>数据方向的速度</b>（既不是噪声 ε，也不是干净样本 x₀）
+干净估计   x̂₀ = x_t + σ·v                    σ = 1 − t（是 <b>+</b>，与常见 flow-match 的 − 号相反）
+Euler 一步 r = σ_next / σ
+          x_next = r·x_t + (1 − r)·x̂₀
+σ 网格    linspace(1, 0, N) → σ' = s·σ / (1 + (s − 1)·σ)
+          s = 12（视频）/ 3（音频）；N 个点 → N−1 次 forward，最后 σ_next = 0 直接取 x̂₀</div>
+
+        <div class="sigwrap">
+          <div class="sigchart">
+            <svg id="sigChart" viewBox="0 0 620 210" role="img" aria-label="σ 噪声水平随采样步下降的曲线"></svg>
+          </div>
+          <div class="tbody-wrap">
+            <table class="tbl">
+              <thead><tr><th>#</th><th>噪声</th><th>干净度</th><th>混合比</th></tr></thead>
+              <tbody id="sigRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="hintline" id="sigNote">—</div>
+
+        <h4>⑤ 把公式代进数字：一个 Euler 步长什么样<em>示意值，用来看数量级</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>量</th><th>取值</th><th>怎么来的</th></tr></thead>
+            <tbody>
+              <tr><td class="k">当前样本 x_t</td><td class="s">1.20</td><td>上一步的输出（示意）</td></tr>
+              <tr><td class="k">σ → σ_next</td><td class="s">0.80 → 0.60</td><td>调度表里相邻的两点</td></tr>
+              <tr><td class="k">网络输出 v</td><td class="s">−0.50</td><td>50 层 Transformer 的预测</td></tr>
+              <tr><td class="k">干净估计 x̂₀</td><td class="s">0.80</td><td>1.20 + 0.80 × (−0.50)</td></tr>
+              <tr><td class="k">混合比 r</td><td class="s">0.75</td><td>0.60 / 0.80</td></tr>
+              <tr><td class="k">下一步 x_next</td><td class="s">1.10</td><td>0.75 × 1.20 + 0.25 × 0.80</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hintline">真实张量里这一步是整块 latent 同时做的：视频 (1, 24, 72, 48, 84)、音频 (2, 32, 405)，条件行不参与更新。</div>
+
+        <h4>⑥ 解码：latent 回到像素与波形</h4>
+        <div class="eq">VisualVAE decoder（ViT 结构）   (24, T', H/16, W/16) → (3, F, H, W)，tile 256 / overlap 64
+AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
+封装                             24 fps H.264 + AAC stereo</div>
+
+        <h4>四个最容易卡住的地方</h4>
+        <ul class="mis">
+          <li><span class="x">✕</span><span>「输入图片被逐帧变形 / 插帧成视频」 → <span class="ok">✓</span> 图片只进条件行；画面从噪声生成，连关键帧也是被模型「重画」出来的，所以会有轻微细节漂移。</span></li>
+          <li><span class="x">✕</span><span>「模型逐帧生成 243 帧」 → <span class="ok">✓</span> 一次生成整段 latent（72 个 latent 帧），时间维在 4× 压缩后的空间里一并预测。</span></li>
+          <li><span class="x">✕</span><span>「文本通过 cross-attention 喂进去」 → <span class="ok">✓</span> 文本就在同一条 packed 序列里，靠 self-attention 被所有媒体行「看到」，这是单流架构的关键。</span></li>
+          <li><span class="x">✕</span><span>「50 步 = 50 次前向，且要正负样本各跑一次」 → <span class="ok">✓</span> 50 个 σ 点 = 49 次前向；guidance 已蒸馏，无 CFG、无负样本。</span></li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 01 输入 + Context-IR -->
+    <details class="card">
+      <summary>
+        <span class="idx">01</span>
+        <h3>输入规格与 H3-Context-IR<em>闭源编排层，决定 N<sub>t</sub></em></h3>
+        <span class="tag closed">闭源</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">输入（自由形态）</div>
+            <code class="sh text">prompt: str</code>
+            <code class="sh video" data-only="fl2va">+ keyframe × 1–2（H×W×3 u8）</code>
+            <code class="sh video" data-only="ref2va">+ 参考：图 ≤9 / 视频 ≤3 / 音频 ≤3</code>
+            <div class="hint">同一请求内文件总数 ≤ 12；音频参考不能单独存在</div>
+          </div>
+          <div class="mid"><div class="opn">理解 + 跨模态关联<br>+ 时序推理</div><div class="arw"></div><div class="opn" style="font-size:10.5px;color:#8a96a6">hosted 多模型编排</div></div>
+          <div class="io">
+            <div class="lab">输出（结构化 IR）</div>
+            <code class="sh core wrap">subject_definitions / integrated_multimodal_description / overall_soundscape / non_diegetic_music / retention_analysis</code>
+            <div class="hint">台词用 <code>&lt;d&gt;[lang]…&lt;/d&gt;</code> 标注；长度直接决定后续 S</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>为什么它在这一版图里重要：</b>H3-Base 不吃「原始 prompt」，只吃 IR。IR 写得多细，<span class="mono">N<sub>t</sub></span> 就多长；而 <span class="mono">N<sub>t</sub></span> 会整体平移后续所有媒体行的 RoPE 时间轴（text 行占用时间轴前段）。</li>
+          <li><b>量级参考（官方 API 示例）：</b>T2VA 10 s ≈ 5650 prompt token；I2VA 8 s ≈ 12800；Ref2VA 5 s（视频+音频参考）≈ 33323。开源版可用官方 API 复现该行为，或按 Prompting Guidance 自建。</li>
+          <li><b>闭源边界：</b>Context-IR 与 Regenerate-2K 都不在开源发布里；本图只画它们的接口形状，不臆造内部结构。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 02 文本通路 -->
+    <details class="card">
+      <summary>
+        <span class="idx">02</span>
+        <h3>文本通路：H3-Encoder<em>Qwen3-VL-32B 全量权重，只取第 50 层</em></h3>
+        <span class="tag text">text</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">输入</div>
+            <code class="sh text" data-shape="txtIds">—</code>
+            <div class="hint">input_ids；视觉输入的 pixel_values 走同一编码器</div>
+          </div>
+          <div class="mid"><div class="opn">Qwen2TokenizerFast<br>Qwen3VLProcessor</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">after 50th decoder layer</div>
+            <code class="sh text" data-shape="txtEmb">—</code>
+            <div class="hint">bfloat16 主干，输出给 DiT 时对齐到 <code>context_embedder</code> 的 dtype</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">中间（仅视觉输入时）</div>
+            <code class="sh video">pixel_values (n_patch, 3, 2, 16, 16)<br>image_grid_thw (n_img, 3)</code>
+          </div>
+          <div class="mid"><div class="opn">ViT patch 16 + 2×2 merge</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">语义 token</div>
+            <code class="sh video">≈ 每 32×32 px 1 个 token</code>
+            <div class="hint">处理器实测：<code>patch_size 16</code>、<code>temporal_patch_size 2</code>、<code>merge_size 2</code></div>
+            <div class="hint">这些行在打包时 <b>tag = 0（video）</b>，不是 text</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>取第 50 层而不是最后一层</b>：最后一层是 post-norm，不是发布权重训练时的条件；<span class="mono">text_dim = 5120</span> 正是 Qwen3-VL-32B 的 hidden。</li>
+          <li><b>两条视觉路并行</b>：图片/视频既进 H3-Encoder（拿语义），又进 H3-VisualVAE（拿像素 latent）。前者进 text 流（tag 记为 video），后者进 video 流。</li>
+          <li><b>文本流还要过 2 层 token refiner</b>（普通 pre-norm block，无 AdaLN、无 RoPE），把 5120 投影到 5376 之后再精炼；只有文本行参与，计算量可以忽略。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 03 视觉通路 -->
+    <details class="card">
+      <summary>
+        <span class="idx">03</span>
+        <h3>视觉通路：画布 → VisualVAE → patchify<em>f16t4d24，再 1×2×2 打包 → 有效 32× 空间下采样</em></h3>
+        <span class="tag video">video</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">画布</div>
+            <code class="sh video" data-shape="vPix">—</code>
+            <div class="hint">短边 <span id="tShort">768</span>，面积 ≤ 1032192，两轴取 32 的倍数</div>
+          </div>
+          <div class="mid"><div class="opn">因果视频 VAE encode<br>f16t4d24</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">latent</div>
+            <code class="sh video" data-shape="vLat">—</code>
+            <div class="hint">24 通道；t 方向 4×，h/w 方向 16×</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">latent</div>
+            <code class="sh video" data-shape="vLat2">—</code>
+            <div class="hint">t × h × w = <span id="tGrid">—</span></div>
+          </div>
+          <div class="mid"><div class="opn">patchify 1×2×2<br>+ proj_in 96→5376</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">视频行</div>
+            <code class="sh video" data-shape="vRowsFull">—</code>
+            <div class="hint">frame-major，再 row-major；进 DiT 时已是 5376 维</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>帧数不是随便给的：</b>VAE 每 17 个像素帧编码出 5 个 latent 帧，所以帧数必须形如 <span class="mono">17n+5</span>，latent 帧数 = <span class="mono">5n+2</span>。本算例：<span id="tFrames">—</span> 帧 → <span id="tLatF">—</span> 个 latent 帧（有效时长 <span id="tDur">—</span> s）。</li>
+          <li><b>行数公式：</b><span class="mono">N<sub>v</sub> = T<sub>lat</sub> × (H/32) × (W/32)</span>；patch 之后有效空间下采样 32×、时间仍是 4×。</li>
+          <li><b>首尾帧（FL2VA）：</b>关键帧同样过 VAE，取 1 个 latent 帧（<span data-num="rowsPerFrame">—</span> 行）；把它噪到 <span class="mono">t = 0.999</span> 当作「几乎干净」的锚点，前置到视频行最前面，并在每一步都保持这个噪声水平不变。</li>
+          <li><b>参考视频（Ref2VA）：</b>按各自 fps 重采样到 24 fps、按自身纵横比解析画布后编码，再按参考顺序排成各自的行块；参考顺序会推进共享的 RoPE 时间轴，所以顺序是请求语义的一部分。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 04 音频通路 -->
+    <details class="card">
+      <summary>
+        <span class="idx">04</span>
+        <h3>音频通路：AudioVAE<em>32 kHz → 40 latent/s，左右声道各自独立编码</em></h3>
+        <span class="tag audio">audio</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">波形</div>
+            <code class="sh audio" data-shape="aWave">—</code>
+            <div class="hint">立体声；编码器按单声道逐通道处理</div>
+          </div>
+          <div class="mid"><div class="opn">AudioVAE encode<br>hop 800 @ 32 kHz</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">latent</div>
+            <code class="sh audio" data-shape="aLat">—</code>
+            <div class="hint">32 通道；<span data-num="audLps">40</span> latent/秒</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">channel-major 展平</div>
+            <code class="sh audio" data-shape="aRows">—</code>
+            <div class="hint">左声道整块 + 右声道整块，不是 (B, 2, T) 三维</div>
+          </div>
+          <div class="mid"><div class="opn">audio_proj_in<br>32 → 5376</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">音频行</div>
+            <code class="sh audio" data-shape="aRowsFull">—</code>
+            <div class="hint">与视频行同一条序列、同一套 block 权重</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>为什么是 40 Hz：</b>音频 latent 的时间单位与视频对齐成 1 个 latent ≈ 1 个 RoPE 单位——24 fps × 5/3 = 40，正好等于音频的 latent 率。这就是「音画同步」在位置编码层面的落点。</li>
+          <li><b>参考音轨不噪：</b>Ref2VA 的参考音频以 <span class="mono">t = 1.0</span> 直接作为条件行（参考视频自带的音轨同理），每步原样参与注意力，只迭代生成行。</li>
+          <li><b>目标音频走自己的 schedule：</b>video shift = 12，audio shift = 3，两个调度器在同一次 forward 里各走一步。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 05 打包 -->
+    <details class="card">
+      <summary>
+        <span class="idx">05</span>
+        <h3>打包：三种模态 scatter 进同一条序列<em>index_copy + 三张结构张量</em></h3>
+        <span class="tag core">主干</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="bar" id="packedBar" data-packed role="img" aria-label="packed sequence 行数占比">
+          <div class="seg t" data-seg="text" title="text"><span>text</span></div>
+          <div class="seg cv" data-seg="condV" title="条件视频"><span>cond</span></div>
+          <div class="seg ca" data-seg="condA" title="参考音频"><span>ref a</span></div>
+          <div class="seg a" data-seg="audio" title="目标音频"><span>audio</span></div>
+          <div class="seg v" data-seg="video" title="目标视频"><span>video</span></div>
+        </div>
+        <div class="barlabel">
+          <span><i style="background:#2f6fed"></i>text <b data-num="Nt">—</b></span>
+          <span><i style="background:#c97a2c"></i>条件视频 <b data-num="condV">—</b></span>
+          <span><i style="background:#0f8f6d"></i>参考音频 <b data-num="condA">—</b></span>
+          <span><i style="background:#0d9673"></i>目标音频 <b data-num="Na">—</b></span>
+          <span><i style="background:#cf6a17"></i>目标视频 <b data-num="Nv">—</b></span>
+          <span>合计 <b data-num="S">—</b></span>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">三路投影后</div>
+            <code class="sh text" data-shape="txtRows">—</code>
+            <code class="sh cond" data-shape="condVRows">—</code>
+            <code class="sh audio" data-shape="aRowsFull">—</code>
+            <code class="sh video" data-shape="vRowsFull">—</code>
+          </div>
+          <div class="mid"><div class="opn">index_copy 三次<br>（互不重叠）</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">packed buffer</div>
+            <code class="sh core" data-shape="packed">—</code>
+            <div class="hint">fp32 噪声 / bf16 主干；无 padding</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">结构张量</div>
+            <code class="sh core">token_tags <span data-shape="tags">—</span></code>
+            <code class="sh core">timestep_indices <span data-shape="tsidx">—</span></code>
+            <code class="sh core">position_ids <span data-shape="pos">—</span></code>
+          </div>
+          <div class="mid"><div class="opn">每行自带<br>模态 + 噪声级 + (t,h,w)</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">索引张量</div>
+            <code class="sh text">text_indices</code>
+            <code class="sh video">video_indices（条件行在前）</code>
+            <code class="sh audio">audio_indices（参考行在前）</code>
+            <div class="hint">输出头与调度器都靠它们取行</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>顺序固定：</b><span class="mono">[text | 关键帧/参考条件 | 参考音频 | 目标音频 | 目标视频]</span>。顺序决定 RoPE 时间轴，也决定输出头 index_select 的位置。</li>
+          <li><b>逐行时间步：</b>生成行走各自 schedule；条件视频行 = <span class="mono">max(t, 0.999)</span>；参考音频行恒为 1.0；文本行不接输出头，直接继承视频 t。所以一个 batch 里可以同时存在多个噪声级。</li>
+          <li><b>位置编码先按 fp64 构造</b>再降到 fp32：官方为复现发布权重用的坐标刻意保留 fp64 网格（左右声道还各有一套求和顺序），细节到 ulp。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 06 Transformer -->
+    <details class="card">
+      <summary>
+        <span class="idx">06</span>
+        <h3>H3-Omni-Transformer：50 层单流<em>注意力与 FFN 都不含模态专属结构</em></h3>
+        <span class="tag core">33B dense</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <figure class="fig" id="fig3">
+          <div class="diagram">
+            <svg viewBox="0 0 1120 330" role="img" aria-label="MiniMax-H3 Transformer block 内部：AdaLN 调制的 attention 与 SwiGLU FFN 两条子层">
+              <text class="ns" x="1090" y="20" text-anchor="end">AdaLN 表：6 × d × 3 模态 = 96768 / 层</text>
+
+              <rect class="nd text" x="40" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="115" y="78" text-anchor="middle">hidden</text>
+              <text class="ns" x="115" y="96" text-anchor="middle">(1, L, d) bf16</text>
+              <rect class="nd core" x="220" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="295" y="78" text-anchor="middle">RMSNorm₁</text>
+              <text class="ns" x="295" y="96" text-anchor="middle">pre-norm</text>
+              <rect class="nd cond" x="400" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="475" y="78" text-anchor="middle">AdaLN</text>
+              <text class="ns" x="475" y="96" text-anchor="middle">× (1+scale) + shift</text>
+              <rect class="nd core" x="580" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="655" y="78" text-anchor="middle">QKV</text>
+              <text class="ns" x="655" y="96" text-anchor="middle">d → 3 × 7168</text>
+              <rect class="nd core" x="760" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="835" y="78" text-anchor="middle">QK-Norm + RoPE</text>
+              <text class="ns" x="835" y="96" text-anchor="middle">旋转 96 / 128 维</text>
+              <rect class="nd core" x="940" y="50" width="150" height="60" rx="9"/>
+              <text class="nt" x="1015" y="78" text-anchor="middle">self-attn → O</text>
+              <text class="ns" x="1015" y="96" text-anchor="middle">7168 → d</text>
+
+              <path class="eg base" d="M190,80 H216" marker-end="url(#ar)"/>
+              <path class="eg base" d="M370,80 H396" marker-end="url(#ar)"/>
+              <path class="eg base" d="M550,80 H576" marker-end="url(#ar)"/>
+              <path class="eg base" d="M730,80 H756" marker-end="url(#ar)"/>
+              <path class="eg base" d="M910,80 H936" marker-end="url(#ar)"/>
+              <path class="eg base" d="M1015,110 V176" marker-end="url(#ar)"/>
+              <text class="el" x="1028" y="148">(1, L, d) bf16</text>
+
+              <rect class="nd cond" x="940" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="1015" y="208" text-anchor="middle">× gate_msa</text>
+              <text class="ns" x="1015" y="226" text-anchor="middle">+ 残差</text>
+              <rect class="nd core" x="760" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="835" y="208" text-anchor="middle">RMSNorm₂</text>
+              <text class="ns" x="835" y="226" text-anchor="middle">pre-norm</text>
+              <rect class="nd cond" x="580" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="655" y="208" text-anchor="middle">AdaLN</text>
+              <text class="ns" x="655" y="226" text-anchor="middle">另一组参数</text>
+              <rect class="nd core" x="400" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="475" y="208" text-anchor="middle">SwiGLU</text>
+              <text class="ns" x="475" y="226" text-anchor="middle">d → 2 × 14336</text>
+              <rect class="nd core" x="220" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="295" y="208" text-anchor="middle">下投影</text>
+              <text class="ns" x="295" y="226" text-anchor="middle">14336 → d</text>
+              <rect class="nd cond" x="40" y="180" width="150" height="60" rx="9"/>
+              <text class="nt" x="115" y="208" text-anchor="middle">× gate_mlp</text>
+              <text class="ns" x="115" y="226" text-anchor="middle">+ 残差</text>
+
+              <path class="eg base" d="M940,210 H916" marker-end="url(#ar)"/>
+              <path class="eg base" d="M760,210 H736" marker-end="url(#ar)"/>
+              <path class="eg base" d="M580,210 H556" marker-end="url(#ar)"/>
+              <path class="eg base" d="M400,210 H376" marker-end="url(#ar)"/>
+              <path class="eg base" d="M220,210 H196" marker-end="url(#ar)"/>
+              <path class="eg base" d="M115,240 V272" marker-end="url(#ar)"/>
+              <text class="et" x="115" y="300" text-anchor="middle">→ 下一层 block</text>
+              <text class="ns" x="700" y="300" text-anchor="middle">两条子层串联；残差加法在竖向回边上，gate 同样来自 AdaLN 表</text>
+            </svg>
+          </div>
+          <figcaption>图 3 · 单个 block。模态差异只体现在 AdaLN 的查表行（tag × timestep）上，attention 与 FFN 权重对三种模态完全共享。</figcaption>
+        </figure>
+        <div class="blk">
+          <div class="bnode">
+            <div class="t">每个 block 的 attention 分支</div>
+            <div class="bchain">
+              <div class="bstep"><span class="n">1</span>RMSNorm(5376)</div>
+              <div class="bstep"><span class="n">2</span>AdaLN：按 (t, modality) 取 scale / shift，逐行调制</div>
+              <div class="bstep"><span class="n">3</span>QKV：5376 → 7168 ×3（56 头 × 128）</div>
+              <div class="bstep"><span class="n">4</span>per-head QK-Norm(128)</div>
+              <div class="bstep"><span class="n">5</span>MM-RoPE：只用前 96/128 维</div>
+              <div class="bstep"><span class="n">6</span>full self-attention（无 mask、无 cross-attn）</div>
+              <div class="bstep"><span class="n">7</span>O proj 7168 → 5376，乘 <code>gate_msa</code> 加回残差</div>
+            </div>
+          </div>
+          <div class="bnode">
+            <div class="t">每个 block 的 FFN 分支</div>
+            <div class="bchain">
+              <div class="bstep"><span class="n">1</span>RMSNorm(5376)</div>
+              <div class="bstep"><span class="n">2</span>AdaLN：另一组 scale / shift</div>
+              <div class="bstep"><span class="n">3</span>SwiGLU：5376 → 2×14336（value ‖ gate）</div>
+              <div class="bstep"><span class="n">4</span>14336 → 5376</div>
+              <div class="bstep"><span class="n">5</span>乘 <code>gate_mlp</code> 加回残差</div>
+            </div>
+            <div class="d" style="margin-top:4px">6 个调制量（shift/scale/gate × 2）由同一个 <code>adaln_proj</code> 一次产出</div>
+          </div>
+        </div>
+
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">进入 block</div>
+            <code class="sh core" data-shape="blkIn">—</code>
+            <div class="hint">50 层全程不变形</div>
+          </div>
+          <div class="mid"><div class="opn">× 50 层<br>每层 QKV / attn / FFN</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">层内形状</div>
+            <code class="sh core" data-shape="qkv">—</code>
+            <code class="sh core" data-shape="scores">—</code>
+            <code class="sh core" data-shape="ffnMid">—</code>
+          </div>
+        </div>
+
+        <ul class="notes">
+          <li><b>AdaLN 表就是模态开关：</b>每层输出 <span class="mono">6 × 5376 × 3 模态 = 96768</span> 个调制量（与 config 的 <code>adaln_out_features</code> 完全对上）。因为按 (timestep, modality) 查表，同一个 block 对文本行、视频行、音频行施加不同调制——这是全模型唯一的「模态专属参数」。</li>
+          <li><b>AdaLN 占了约 13B 参数</b>（≈ 每层 260M，占块参数 ~40%）。推理时这些调制量可以预计算并缓存，所以只推理部署不需要加载它们；官方仍发布完整权重以便微调。</li>
+          <li><b>MM-RoPE：</b>3 个轴共用 16 个频率 → 48 个角 → cos/sin 各 96 维，旋转 128 维头维的前 96 维，后 32 维直通。文本行沿时间轴按行号排布，媒体行接着文本长度往后推，所以 <span class="mono">N<sub>t</sub></span> 会整体平移媒体行的时间坐标。</li>
+          <li><b>没有 cross-attention，也没有模态专属 block：</b>文本条件是序列的一部分，不是 K/V 外挂。这让「任意模态组合」变成纯布局问题，也是稀疏注意力能统一实现的前提。</li>
+          <li><b>注意力规模：</b>S = <span data-num="S">—</span>，物化 score 需要 <span data-num="scoreGB">—</span>（BF16），因此任何实现都必须 flash / 融合；官方在训练末期引入原生稀疏注意力，但初版开源只给 full attention。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 07 输出头 + 采样 -->
+    <details class="card">
+      <summary>
+        <span class="idx">07</span>
+        <h3>输出头与流匹配采样<em>guidance 已蒸馏，每步只跑一次 forward</em></h3>
+        <span class="tag core">采样</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <figure class="fig" id="fig2">
+          <div class="diagram">
+            <svg viewBox="0 0 1230 706" role="img" aria-label="MiniMax-H3 单个 denoise step 的数据流：文本、索引与时间在请求级预计算，每步只换视频与音频的噪声行">
+              <rect class="nd video" x="40" y="36" width="200" height="48" rx="9"/>
+              <text class="nt" x="140" y="58" text-anchor="middle">x_video</text>
+              <text class="ns" x="140" y="76" text-anchor="middle">(1, S, C_v) fp32</text>
+              <rect class="nd audio" x="280" y="36" width="200" height="48" rx="9"/>
+              <text class="nt" x="380" y="58" text-anchor="middle">audio_x</text>
+              <text class="ns" x="380" y="76" text-anchor="middle">(n_a, C_a) fp32</text>
+              <rect class="nd text" x="520" y="36" width="200" height="48" rx="9"/>
+              <text class="nt" x="620" y="58" text-anchor="middle">refined_text</text>
+              <text class="ns" x="620" y="76" text-anchor="middle">(n_t, d) bf16</text>
+              <rect class="nd cond" x="760" y="36" width="180" height="48" rx="9"/>
+              <text class="nt" x="850" y="58" text-anchor="middle">idx</text>
+              <text class="ns" x="850" y="76" text-anchor="middle">tag / t_idx / pos</text>
+              <rect class="nd cond" x="970" y="36" width="190" height="48" rx="9"/>
+              <text class="nt" x="1065" y="58" text-anchor="middle">time</text>
+              <text class="ns" x="1065" y="76" text-anchor="middle">unique_timesteps</text>
+
+              <rect class="nd video" x="40" y="124" width="200" height="48" rx="9"/>
+              <text class="nt" x="140" y="146" text-anchor="middle">proj_in（fp32）</text>
+              <text class="ns" x="140" y="164" text-anchor="middle">96 → d</text>
+              <rect class="nd audio" x="280" y="124" width="200" height="48" rx="9"/>
+              <text class="nt" x="380" y="146" text-anchor="middle">audio_proj_in</text>
+              <text class="ns" x="380" y="164" text-anchor="middle">32 → d</text>
+              <rect class="nd cond" x="760" y="124" width="180" height="48" rx="9"/>
+              <text class="nt" x="850" y="146" text-anchor="middle">tag × t → 行 id</text>
+              <text class="ns" x="850" y="164" text-anchor="middle">combined_idx (L)</text>
+              <rect class="nd cond" x="970" y="124" width="190" height="48" rx="9"/>
+              <text class="nt" x="1065" y="146" text-anchor="middle">time_embedder fp32</text>
+              <text class="ns" x="1065" y="164" text-anchor="middle">→ (t, 2688)</text>
+              <rect class="nd cond" x="970" y="212" width="190" height="48" rx="9"/>
+              <text class="nt" x="1065" y="234" text-anchor="middle">SiLU + 线性</text>
+              <text class="ns" x="1065" y="252" text-anchor="middle">adaln_input fp32</text>
+
+              <path class="eg video" d="M140,172 V296" marker-end="url(#arV)"/>
+              <path class="eg audio" d="M380,172 V296" marker-end="url(#arA)"/>
+              <path class="eg text" d="M620,84 V296" marker-end="url(#arT)"/>
+              <path class="eg ctrl" d="M850,172 V296" marker-end="url(#arP)"/>
+              <path class="eg ctrl" d="M1065,172 V208" marker-end="url(#arP)"/>
+              <path class="eg ctrl" d="M1160,236 H1200 V430 H1166" marker-end="url(#arP)"/>
+
+              <text class="el" x="148" y="240">(n_v, d) bf16</text>
+              <text class="el" x="388" y="240">(n_a, d) bf16</text>
+              <text class="el" x="628" y="200">(n_t, d) · 每步不变</text>
+              <text class="el" x="858" y="240">(L,) int64</text>
+              <text class="el" x="1150" y="292" text-anchor="end">adaln_input [t, 2688] → 每层 AdaLN</text>
+
+              <rect class="nd core" x="40" y="300" width="1120" height="56" rx="10"/>
+              <text class="nt" x="600" y="324" text-anchor="middle">按行写入 packed（每请求只建一次）</text>
+              <text class="ns" x="600" y="344" text-anchor="middle">(1, L, d) bf16 · index_copy 三次（text / audio / video 行互不重叠）</text>
+
+              <rect class="nd core" x="40" y="380" width="1120" height="120" rx="10"/>
+              <text class="nt" x="600" y="410" text-anchor="middle">blocks × 50（单流 self-attention · 逐行 AdaLN）</text>
+              <text class="ns" x="600" y="434" text-anchor="middle">每层：RMSNorm → AdaLN → QKV / QK-Norm / MM-RoPE → self-attn → O proj → × gate_msa + 残差</text>
+              <text class="ns" x="600" y="456" text-anchor="middle">　　　RMSNorm → AdaLN → SwiGLU（d → 2 × 14336）→ 下投影 d → × gate_mlp + 残差</text>
+
+              <path class="eg base" d="M600,356 V376" marker-end="url(#ar)"/>
+              <path class="eg base" d="M610,500 V536" marker-end="url(#ar)"/>
+
+              <rect class="nd core" x="430" y="540" width="360" height="56" rx="9"/>
+              <text class="nt" x="610" y="564" text-anchor="middle">final_layer = norm_out + 双头</text>
+              <text class="ns" x="610" y="584" text-anchor="middle">RMSNorm + 逐行 AdaLN → 投影到 fp32</text>
+
+              <path class="eg base" d="M560,596 V606 H350 V612" marker-end="url(#ar)"/>
+              <path class="eg base" d="M660,596 V606 H850 V612" marker-end="url(#ar)"/>
+
+              <rect class="nd video" x="180" y="616" width="340" height="56" rx="9"/>
+              <text class="nt" x="350" y="640" text-anchor="middle">取视频目标行（index_select）</text>
+              <text class="ns" x="350" y="660" text-anchor="middle">(n_v, 96) fp32 → video_pred</text>
+              <rect class="nd audio" x="680" y="616" width="340" height="56" rx="9"/>
+              <text class="nt" x="850" y="640" text-anchor="middle">取全部音频行</text>
+              <text class="ns" x="850" y="660" text-anchor="middle">(n_a, 32) fp32 → audio_pred</text>
+            </svg>
+          </div>
+          <figcaption>
+            图 2 · 单个 denoise step。左侧三块（噪声行）每步都在变，右侧 <b>refined_text / combined_idx / adaln_input</b> 是请求级预计算，
+            <span data-num="evals">—</span> 次 forward 里完全复用——这也是 H3 在长序列下还能把每步成本压住的直接原因。
+          </figcaption>
+        </figure>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">末层输出</div>
+            <code class="sh core" data-shape="blkOut">—</code>
+            <div class="hint">norm_out 再做一次逐行 AdaLN（shift/scale = 2×5376 = 10752）</div>
+          </div>
+          <div class="mid"><div class="opn">双头并行<br>proj_out / audio_proj_out</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">速度场</div>
+            <code class="sh video" data-shape="velV">—</code>
+            <code class="sh audio" data-shape="velA">—</code>
+            <div class="hint">两个头都对全序列算，再 index_select 出各自的行</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">第 k 步</div>
+            <code class="sh core">latents_k, audio_k</code>
+          </div>
+          <div class="mid"><div class="opn">Euler 一步<br>video shift 12 / audio shift 3</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">第 k+1 步</div>
+            <code class="sh core">只更新生成行<br>条件行保持不动</code>
+            <div class="hint">σ 网格 <span id="tSteps">50</span> 点 → <span id="tEvals">49</span> 次 forward（每次 50 层）；最后一步 σ<sub>next</sub>=0，直接输出 x̂₀</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>无 CFG：</b>发布权重是 guidance-distilled，没有 negative prompt、没有 guidance scale，所以每步不是 2 次或 3 次 forward，而是 1 次。真实 forward 次数 = (σ 点数 − 1) × 1。</li>
+          <li><b>两个调度器、一次 forward：</b>video 与 audio 各有自己的 timesteps，被拼成同一组逐行索引；<code>timestep</code> 只传「去重后的若干档」，每行用自己的索引去查 AdaLN 表。</li>
+          <li><b>最后一次更新后：</b>视频 <span data-shape="latOut">—</span>，音频 <span data-shape="audOut">—</span>。注意音频是 <b>(2, 32, T)</b>——batch 轴就是立体声的两个声道。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 08 解码 -->
+    <details class="card">
+      <summary>
+        <span class="idx">08</span>
+        <h3>双 VAE 解码与封装<em>latent → 像素 / 波形 → mp4</em></h3>
+        <span class="tag core">输出</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">视频 latent</div>
+            <code class="sh video" data-shape="vLat">—</code>
+          </div>
+          <div class="mid"><div class="opn">VisualVAE decode<br>ViT 解码器 + tile 256 / overlap 64</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">像素</div>
+            <code class="sh video" data-shape="pixOut">—</code>
+            <div class="hint">解码可按 tile 并行，显存与分辨解耦</div>
+          </div>
+        </div>
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">音频 latent</div>
+            <code class="sh audio" data-shape="audOut">—</code>
+          </div>
+          <div class="mid"><div class="opn">AudioVAE decode<br>左右声道重组</div><div class="arw"></div></div>
+          <div class="io">
+            <div class="lab">波形</div>
+            <code class="sh audio" data-shape="wavOut">—</code>
+            <div class="hint">32 kHz stereo</div>
+          </div>
+        </div>
+        <div class="callout green"><span class="ic">↦</span><span>封装：<b data-shape="mp4">—</b>。H3 不产出「静音视频 + 后配音轨」两段，而是同一个 Transformer 同时预测 video / audio latent，同步性来自共享的注意力与共享的 RoPE 时钟。</span></div>
+      </div>
+    </details>
+
+    <!-- 09 2K -->
+    <details class="card">
+      <summary>
+        <span class="idx">09</span>
+        <h3>H3-Regenerate-2K：把 768p 结果喂回同一个模型<em>in-context 重生成，非独立超分</em></h3>
+        <span class="tag closed">闭源</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="shapeflow">
+          <div class="io">
+            <div class="lab">输入</div>
+            <code class="sh video" data-shape="pixOut">—</code>
+            <code class="sh core">+ 原始 context（IR / 参考）</code>
+          </div>
+          <div class="mid"><div class="opn">重新编码到 2K 画布<br>同一 Omni-Transformer 再采样</div><div class="arw"></div><span class="pill">画布未公开</span></div>
+          <div class="io">
+            <div class="lab">输出</div>
+            <code class="sh out">2K 视频 + 同源立体声</code>
+            <div class="hint">官方称可恢复小字、细节等低分辨率「猜不出来」的信息</div>
+          </div>
+        </div>
+        <ul class="notes">
+          <li><b>为什么是「重生成」而不是超分：</b>768p 结果被当作 in-context 条件，和原始多模态上下文一起回灌；模型复用自己学到的生成能力，而不是让一个 SR 网络去猜。</li>
+          <li><b>算力跳变（估算）：</b>若 2K 取短边 2048、16:9 → 约 3648×2048，latent 228×128，每帧 114×64 = 7296 行；同样 72 帧 → 约 52.5 万行，是 768p 的 <b>≈ 7.2 倍</b>。这就是官方要在训练末期引入稀疏注意力的直接原因。</li>
+          <li><b>边界：</b>2K 画布、Regenerate 的内部结构、稀疏注意力实现均未开源；本卡片只画接口，数字标注为估算。</li>
+        </ul>
+      </div>
+    </details>
+
+    <!-- 10 变体差异 -->
+    <details class="card">
+      <summary>
+        <span class="idx">10</span>
+        <h3>三个变体的差异：只改「条件行长什么样」<em>block 权重完全相同（ref2va 用独立分区）</em></h3>
+        <span class="tag core">对照</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>维度</th><th>T2VA</th><th>FL2VA</th><th>Ref2VA</th></tr>
+            </thead>
+            <tbody>
+              <tr><td class="k">输入</td><td>IR 文本</td><td>IR 文本 + 首帧 / 尾帧 / 两者</td><td>IR 文本 + 图 ≤9 / 视频 ≤3 / 音频 ≤3（总 ≤12）</td></tr>
+              <tr><td class="k">条件视频行</td><td class="s">0</td><td class="s" data-shape="kfRows">—</td><td class="s" data-shape="refRows">—</td></tr>
+              <tr><td class="k">条件音频行</td><td class="s">0</td><td class="s">0</td><td class="s" data-shape="refAudRows">—</td></tr>
+              <tr><td class="k">条件噪声水平</td><td>—</td><td>t = 0.999（全程固定）</td><td>视觉 0.999；参考音轨 t = 1.0，完全不噪</td></tr>
+              <tr><td class="k">画布来源</td><td>固定 16:9</td><td>取关键帧的纵横比（首帧拉伸、尾帧裁剪）</td><td>由参考计划解析</td></tr>
+              <tr><td class="k">检查点分区</td><td class="s">transformer/</td><td class="s">transformer/</td><td class="s">transformer_ref/</td></tr>
+              <tr><td class="k">文本流 tag</td><td>1</td><td>文本 1，关键帧视觉块 0</td><td>文本 1，参考视觉块 0</td></tr>
+              <tr><td class="k">本算例序列 S</td><td class="s" data-num="S">—</td><td class="s" data-num="Sfl">—</td><td class="s" data-num="Sref">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout violet"><span class="ic">i</span><span>三者用的是<b>同一套 block 权重</b>（ref2va 是同一仓库里的另一个 61.7 GB 分区）。也就是说：换变体不改网络结构，只改「往 packed 序列里塞哪些行、这些行带什么 tag / 时间步」。</span></div>
+      </div>
+    </details>
+
+    <div class="foot">
+      <b>口径与来源。</b>结构参数取自 <span class="mono">MiniMaxAI/MiniMax-H3</span> 的 <span class="mono">transformer/config.json</span>（hidden 5376、50 层、56×128、FFN 14336、patch 1×2×2、text 5120、adaln_out 96768、final_adaln_out 10752、video latent 24 / audio latent 32）与模型卡；
+      画布解析、<span class="mono">17n+5</span> 帧对齐、<span class="mono">5n+2</span> latent 帧、40 latent/s、打包顺序、逐行时间步、t=0.999 锚点等行为取自官方 Diffusers 的 <span class="mono">MiniMaxH3Transformer3DModel</span> 与 <span class="mono">MiniMaxH3ModularPipeline</span> 实现。
+      <br><b>标注为估算的部分：</b>2K 画布与 Regenerate 内部结构（闭源，按短边 2048 推算）、参考视频/音轨按「目标画布 + 5 s」估算的行数、以及「主干算力粗算」（只计 QKV/O 投影、注意力 QK+AV、SwiGLU 三项矩阵乘，忽略 flash 实现、AdaLN 与 VAE 编解码）。
+      <br><b>不算进图里的：</b>量化格式（BF16 / W8A8 / INT8 KV 的差异）、TP/CP 分片后的每卡形状、VAE 内部逐层形状——这三块需要另一个视角，可以在此基础上另开一页。
+    </div>
+  </main>
+</div>
+
+<script>
+/*CALC-START*/
+const CFG = {
+  fps: 24, multiple: 32, shortEdge: 768, maxPixels: 768 * 1344,
+  latentChannels: 24, audioChannels: 32, stereo: 2, audioLatentsPerSecond: 40,
+  hidden: 5376, heads: 56, headDim: 128, ffn: 14336, layers: 50,
+  patchT: 1, patchH: 2, patchW: 2, spatial: 16,
+  framesPerChunk: 17, latentsPerChunk: 5,
+  refSeconds: 5
+};
+const ASPECTS = { '16:9':[16,9], '9:16':[9,16], '1:1':[1,1], '4:3':[4,3], '3:4':[3,4], '21:9':[21,9] };
+
+/* Python round() is half-to-even; keep the canvas identical to the reference. */
+function halfEven(x){
+  const f = Math.floor(x), frac = x - f;
+  if (Math.abs(frac - 0.5) < 1e-9) return (f % 2 === 0) ? f : f + 1;
+  return Math.round(x);
+}
+function resolveCanvas(aw, ah, shortEdge, maxPixels, multiple){
+  const ratio = aw / ah;
+  let w, h;
+  if (ratio >= 1) { w = shortEdge * ratio; h = shortEdge; }
+  else { w = shortEdge; h = shortEdge / ratio; }
+  const area = w * h;
+  if (area > maxPixels){ const s = Math.sqrt(maxPixels / area); w *= s; h *= s; }
+  const snap = v => Math.max(multiple, halfEven(v / multiple) * multiple);
+  return { h: snap(h), w: snap(w) };
+}
+function alignFrames(n){
+  n = Math.max(n, 5);
+  while (n % 17 !== 5) n += 1;
+  return n;
+}
+function latentFrames(n){ return (n - 5) / 17 * 5 + 2; }
+function audioLatents(n){ return Math.round(n / CFG.fps * CFG.audioLatentsPerSecond); }
+
+/* Rectified-flow sigma grid: linspace(1, 0, N) pushed through the exponential shift, consecutive duplicates collapsed.
+   The terminal 0 is part of the grid, so N grid points drive N-1 model evaluations. */
+function sigmaGrid(n, shift){
+  n = Math.max(2, Math.round(n));
+  const out = [];
+  for (let i = 0; i < n; i++){
+    const s = 1 - i / (n - 1);
+    const v = shift * s / (1 + (shift - 1) * s);
+    if (!out.length || Math.abs(v - out[out.length - 1]) > 1e-9) out.push(v);
+  }
+  return out;
+}
+
+function computeModel(p){
+  const [aw, ah] = ASPECTS[p.aspect];
+  const canvas = resolveCanvas(aw, ah, p.shortEdge, CFG.maxPixels, CFG.multiple);
+  const H = canvas.h, W = canvas.w;
+
+  let frames = alignFrames(Math.round(p.dur * CFG.fps));
+  while (frames > 360) frames -= 17;           // keep the 5–15 s contract after alignment
+  if (frames < 120) frames = alignFrames(120);
+
+  const Tl = latentFrames(frames);
+  const Hl = H / CFG.spatial, Wl = W / CFG.spatial;
+  const rowsPerFrame = (Hl / CFG.patchH) * (Wl / CFG.patchW);
+  const Nv = Tl * rowsPerFrame;
+
+  const Ta = audioLatents(frames);
+  const Na = Ta * CFG.stereo;
+
+  const Nt = Math.max(1, Math.min(262144, Math.round(p.textTokens || 1)));
+
+  const refFrames = alignFrames(Math.round(CFG.refSeconds * CFG.fps));
+  const refLatentFrames = latentFrames(refFrames);
+  const refAudioLatents = audioLatents(refFrames);
+  const refRowsPerVideo = refLatentFrames * rowsPerFrame;
+
+  let condV = 0, condA = 0;
+  if (p.variant === 'fl2va') condV = p.keyframes * rowsPerFrame;
+  if (p.variant === 'ref2va'){
+    condV = p.refImg * rowsPerFrame + p.refVid * refRowsPerVideo;
+    condA = (p.refVid + p.refAud) * refAudioLatents * CFG.stereo;
+  }
+
+  const S = Nt + condV + condA + Na + Nv;
+  const pairs = S * S;
+  const scoreBytes = CFG.heads * pairs * 2;                       // bf16 score matrix per layer
+  const flopsPerLayer = 8 * S * CFG.hidden * CFG.hidden
+                      + 4 * pairs * CFG.hidden
+                      + 6 * S * CFG.hidden * CFG.ffn;
+  const sigmas = sigmaGrid(p.steps, 12);
+  const evals = Math.max(1, sigmas.length - 1);
+  const flops = flopsPerLayer * CFG.layers * evals;
+
+  const samples = Math.round(frames / CFG.fps * 32000);
+  const dur = frames / CFG.fps;
+
+  return {
+    H, W, frames, Tl, Hl, Wl, rowsPerFrame, Nv, Ta, Na, Nt, condV, condA, S,
+    pairs, scoreBytes, flops, samples, dur, evals, sigmas, refLatentFrames, refAudioLatents, refRowsPerVideo
+  };
+}
+/*CALC-END*/
+
+/* ---------------- DOM ---------------- */
+/* 不千分位分组：数字里的逗号会和 tuple 的分隔逗号混淆 */
+const nf = n => String(Number(n));
+const sh = (...xs) => '(' + xs.map(x => (typeof x === 'number' ? nf(Math.round(x)) : x)).join(', ') + ')';
+
+const state = {
+  variant: 't2va',
+  dur: 10,
+  aspect: '16:9',
+  shortEdge: 768,
+  textTokens: 2048,
+  steps: 50,
+  keyframes: 1,
+  refImg: 2,
+  refVid: 1,
+  refAud: 1
+};
+
+function readInputs(){
+  state.dur = parseFloat(document.getElementById('dur').value);
+  state.aspect = document.getElementById('aspect').value;
+  state.shortEdge = parseInt(document.getElementById('shortEdge').value, 10);
+  state.textTokens = parseInt(document.getElementById('textTokens').value, 10) || 1;
+  state.steps = parseInt(document.getElementById('steps').value, 10);
+  state.keyframes = parseInt((document.getElementById('keyframes') || {value:1}).value, 10);
+  state.refImg = parseInt(document.getElementById('refImg').value, 10);
+  state.refVid = parseInt(document.getElementById('refVid').value, 10);
+  state.refAud = parseInt(document.getElementById('refAud').value, 10);
+}
+
+function fmtFlops(f){
+  if (f >= 1e18) return (f / 1e18).toFixed(2) + ' EFLOPs';
+  if (f >= 1e15) return (f / 1e15).toFixed(0) + ' PFLOPs';
+  return (f / 1e12).toFixed(1) + ' TFLOPs';
+}
+function fmtBytes(b){
+  if (b >= 1e12) return (b / 1e12).toFixed(0) + ' TB';
+  if (b >= 1e9) return (b / 1e9).toFixed(0) + ' GB';
+  return (b / 1e6).toFixed(1) + ' MB';
+}
+
+function setAll(selector, value){
+  document.querySelectorAll(selector).forEach(el => { el.textContent = value; });
+}
+
+function renderSigma(m){
+  const steps = Math.max(2, state.steps);
+  const video = sigmaGrid(steps, 12);
+  const audio = sigmaGrid(steps, 3);
+  const evals = Math.max(1, video.length - 1);
+  const vid = video.slice(0, evals + 1);
+  const aud = audio.slice(0, Math.min(audio.length, vid.length));
+
+  const W = 620, H = 210, L = 48, R = 14, T = 24, B = 32;
+  const px = (i, n) => L + (n <= 1 ? 0 : i * (W - L - R) / (n - 1));
+  const py = s => T + (1 - s) * (H - T - B);
+  const path = arr => arr.map((s, i) => `${i ? 'L' : 'M'}${px(i, arr.length).toFixed(1)},${py(s).toFixed(1)}`).join(' ');
+  const verts = [0, 0.25, 0.5, 0.75, 1].map(s =>
+    `<line x1="${L}" y1="${py(s).toFixed(1)}" x2="${W - R}" y2="${py(s).toFixed(1)}" stroke="#eef1f6"/>` +
+    `<text x="${L - 8}" y="${(py(s) + 3.5).toFixed(1)}" text-anchor="end" font-size="10" fill="#8a96a6">${s.toFixed(2)}</text>`
+  ).join('');
+
+  const chart = document.getElementById('sigChart');
+  if (chart) chart.innerHTML = `
+    ${verts}
+    <path d="${path(vid)}" fill="none" stroke="#2f6fed" stroke-width="2"/>
+    <path d="${path(aud)}" fill="none" stroke="#12a07c" stroke-width="1.6" stroke-dasharray="5 4"/>
+    <text x="${px(0, vid.length).toFixed(1)}" y="${H - 10}" font-size="10" fill="#8a96a6">#0</text>
+    <text x="${px(evals, vid.length).toFixed(1)}" y="${H - 10}" text-anchor="end" font-size="10" fill="#8a96a6">#${nf(evals)}</text>
+    <text x="${L + 8}" y="${T - 8}" font-size="10" fill="#5a6878">σ（噪声水平）</text>
+    <g font-size="10" fill="#5a6878">
+      <rect x="${W - 280}" y="4" width="8" height="8" fill="#2f6fed"/><text x="${W - 266}" y="12">视频 shift 12</text>
+      <rect x="${W - 176}" y="4" width="8" height="8" fill="#12a07c"/><text x="${W - 162}" y="12">音频 shift 3</text>
+    </g>`;
+
+  const idxs = [];
+  for (let i = 0; i < Math.min(3, evals); i++) idxs.push(i);
+  const tail = [];
+  for (let i = Math.max(3, evals - 3); i < evals; i++) tail.push(i);
+
+  const cells = i => {
+    const s = video[i], sn = video[i + 1];
+    return `<tr><td>${i}</td><td class="s">${s.toFixed(4)}</td><td class="s">${(1 - s).toFixed(4)}</td><td class="s">${(sn / s).toFixed(3)}</td></tr>`;
+  };
+  let rows = idxs.map(cells).join('');
+  if (tail.length && tail[0] > idxs[idxs.length - 1] + 1) {
+    rows += '<tr><td colspan="4" style="text-align:center;color:#a0adbb;padding:2px 0">⋯</td></tr>';
+  }
+  rows += tail.map(cells).join('');
+
+  const tb = document.getElementById('sigRows');
+  if (tb) tb.innerHTML = rows;
+
+  const high = video.filter(s => s > 0.5).length;
+  const note = document.getElementById('sigNote');
+  if (note) note.textContent =
+    `σ 从 1 到 0 共用 ${nf(evals)} 次前向；其中 ${high} / ${video.length} 个网格点落在 σ > 0.5。` +
+    `shift 越大，网格越挤在高噪声端——结构、运动、构图主要在这段被定下来，纹理细节留给低噪声的少数几步。`;
+}
+
+function render(){
+  readInputs();
+  const m = computeModel(state);
+  const S = m.S;
+
+  /* variant visibility */
+  document.body.dataset.variant = state.variant;
+  document.querySelectorAll('[data-only]').forEach(el => {
+    el.classList.toggle('hidden', el.dataset.only !== state.variant);
+  });
+  document.querySelectorAll('[data-group]').forEach(el => {
+    el.classList.toggle('hidden', el.dataset.group !== state.variant);
+  });
+  document.querySelectorAll('.tabs button').forEach(b => {
+    b.setAttribute('aria-pressed', String(b.dataset.tab === state.variant));
+  });
+
+  /* header + param echo */
+  document.getElementById('durV').textContent = state.dur.toFixed(2) + ' s';
+  document.getElementById('tShort').textContent = state.shortEdge;
+  document.getElementById('tSteps').textContent = state.steps;
+  document.getElementById('refImgV').textContent = state.refImg;
+  document.getElementById('refVidV').textContent = state.refVid;
+  document.getElementById('refAudV').textContent = state.refAud;
+  document.getElementById('kfHint').textContent = nf(m.rowsPerFrame);
+  const variantName = { t2va: 'T2VA · 纯文本', fl2va: 'FL2VA · 首/尾帧', ref2va: 'Ref2VA · 多参考' }[state.variant];
+  document.getElementById('caseSub').textContent = variantName + ' · ' + state.aspect + ' · 短边 ' + state.shortEdge;
+
+  /* every variant on the same geometry, for the comparison table */
+  const perVariant = {};
+  ['t2va', 'fl2va', 'ref2va'].forEach(v => { perVariant[v] = computeModel({ ...state, variant: v }); });
+
+  /* shapes */
+  const patchDim = CFG.latentChannels * CFG.patchT * CFG.patchH * CFG.patchW;
+  const shapes = {
+    raw: `text/图片/视频/音频（不定长）`,
+    txtIds: sh(1, m.Nt),
+    txtEmb: sh(1, m.Nt, 5120),
+    vPix: sh(1, 3, m.frames, m.H, m.W),
+    canvasWH: nf(m.H) + ' × ' + nf(m.W),
+    vLat: sh(1, CFG.latentChannels, m.Tl, m.Hl, m.Wl),
+    vLat2: sh(1, CFG.latentChannels, m.Tl, m.Hl, m.Wl),
+    vRows: sh(m.Nv, patchDim),
+    vRowsFull: sh(m.Nv, CFG.hidden),
+    txtRows: sh(m.Nt, CFG.hidden),
+    condVRows: m.condV ? sh(m.condV, CFG.hidden) : '无（本变体没有视觉条件行）',
+    aWave: sh(2, m.samples),
+    aLat: sh(2, CFG.audioChannels, m.Ta),
+    aRows: sh(m.Na, CFG.audioChannels),
+    aRowsFull: sh(m.Na, CFG.hidden),
+    packed: sh(1, S, CFG.hidden),
+    tags: sh(S),
+    tsidx: sh(S),
+    pos: sh(S, 3),
+    blkIn: sh(1, S, CFG.hidden),
+    blkOut: sh(1, S, CFG.hidden),
+    qkv: sh(1, S, CFG.heads * CFG.headDim),
+    qkv3: sh(1, S, 3 * CFG.heads * CFG.headDim),
+    l3heads: sh(1, CFG.heads, S, CFG.headDim),
+    scores: sh(1, CFG.heads, S, S),
+    ffnMid: sh(1, S, 2 * CFG.ffn),
+    vel: sh(m.Nv, patchDim) + ' / ' + sh(m.Na, CFG.audioChannels),
+    velV: sh(m.Nv, patchDim),
+    velA: sh(m.Na, CFG.audioChannels),
+    latOut: sh(1, CFG.latentChannels, m.Tl, m.Hl, m.Wl),
+    audOut: sh(2, CFG.audioChannels, m.Ta),
+    decoded: sh(1, 3, m.frames, m.H, m.W) + ' + ' + sh(1, 2, m.samples),
+    pixOut: sh(1, 3, m.frames, m.H, m.W),
+    wavOut: sh(1, 2, m.samples),
+    mp4: `${m.W}×${m.H} · ${m.frames} 帧 · 24 fps · ${m.dur.toFixed(3)} s · AAC 32 kHz stereo`,
+    kfRows: sh(perVariant.fl2va.condV, patchDim),
+    refRows: sh(perVariant.ref2va.condV, patchDim),
+    refAudRows: sh(perVariant.ref2va.condA, CFG.audioChannels)
+  };
+  document.querySelectorAll('[data-shape]').forEach(el => {
+    const key = el.dataset.shape;
+    if (shapes[key] !== undefined) el.textContent = shapes[key];
+  });
+
+  /* numbers */
+  const nums = {
+    S, Nt: m.Nt, Nv: m.Nv, Na: m.Na, condV: m.condV, condA: m.condA,
+    rowsPerFrame: m.rowsPerFrame, audLps: CFG.audioLatentsPerSecond,
+    scoreGB: fmtBytes(m.scoreBytes), evals: m.evals, frames: m.frames,
+    pairs: (m.pairs / 1e9).toFixed(2) + ' G',
+    NaHalf: Math.round(m.Na / 2), sampleCount: m.samples,
+    vaeH: m.H / 16, vaeW: m.W / 16, vaeN: (m.frames - 5) / 17, vaeT: m.Tl,
+    headGflops: (2 * S * CFG.hidden * 128 / 1e9).toFixed(0),
+    fwdTflops: Math.round(m.flops / m.evals / 1e12),
+    headPct: (2 * S * CFG.hidden * 128 / (m.flops / m.evals) * 100).toFixed(3) + '%',
+    Sfl: perVariant.fl2va.S, Sref: perVariant.ref2va.S
+  };
+  document.querySelectorAll('[data-num]').forEach(el => {
+    const v = nums[el.dataset.num];
+    if (v !== undefined) el.textContent = typeof v === 'number' ? nf(v) : v;
+  });
+
+  /* side panel */
+  document.getElementById('nCanvas').textContent = m.H + ' × ' + m.W;
+  document.getElementById('nFrames').textContent = nf(m.frames) + ' 帧 / ' + m.dur.toFixed(2) + ' s';
+  document.getElementById('nLatF').textContent = nf(m.Tl);
+  document.getElementById('nLatGrid').textContent = m.Tl + ' × ' + m.Hl + ' × ' + m.Wl;
+  document.getElementById('nNv').textContent = nf(m.Nv);
+  document.getElementById('nNa').textContent = nf(m.Ta) + ' / ' + nf(m.Na);
+  document.getElementById('nNt').textContent = nf(m.Nt);
+  document.getElementById('nCond').textContent = nf(m.condV + m.condA);
+  document.getElementById('nS').textContent = nf(S);
+  document.getElementById('nPairs').textContent = (m.pairs / 1e9).toFixed(2) + ' G';
+  document.getElementById('nScore').textContent = fmtBytes(m.scoreBytes);
+  document.getElementById('nEvals').textContent = nf(m.evals);
+  document.getElementById('nFlops').textContent = fmtFlops(m.flops);
+  document.getElementById('nTime').textContent = (m.flops / 6e15).toFixed(0) + ' s';
+
+  /* text echoes inside prose */
+  document.getElementById('tGrid').textContent = m.Tl + ' × ' + m.Hl + ' × ' + m.Wl;
+  document.getElementById('tFrames').textContent = nf(m.frames);
+  document.getElementById('tLatF').textContent = nf(m.Tl);
+  document.getElementById('tDur').textContent = m.dur.toFixed(3);
+  document.getElementById('tSteps').textContent = state.steps;
+  document.getElementById('tEvals').textContent = nf(m.evals);
+  renderSigma(m);
+
+  /* packed bar */
+  const segs = { text: m.Nt, condV: m.condV, condA: m.condA, audio: m.Na, video: m.Nv };
+  document.querySelectorAll('[data-packed] .seg').forEach(el => {
+    const n = segs[el.dataset.seg] || 0;
+    const pct = S > 0 ? (n / S) * 100 : 0;
+    el.style.flex = pct > 0 ? `0 0 ${pct}%` : '0 0 0';
+    el.style.display = n > 0 ? '' : 'none';
+    const span = el.querySelector('span');
+    if (span) span.style.display = pct >= 7 ? '' : 'none';
+    el.title = `${el.dataset.seg}: ${nf(n)} 行 (${pct.toFixed(1)}%)`;
+  });
+
+  renderLayers(m);
+}
+
+/* ---------------- 分层视图 + 21 步台账 ---------------- */
+function fmtSize(b){
+  if (b >= 1e12) return (b / 1e12).toFixed(2) + ' TB';
+  if (b >= 1e9) return (b / 1e9).toFixed(1) + ' GB';
+  if (b >= 1e6) return (b / 1e6).toFixed(1) + ' MB';
+  if (b >= 1e3) return Math.round(b / 1e3) + ' KB';
+  return Math.round(b) + ' B';
+}
+
+function renderLayers(m){
+  const d = CFG.hidden, heads = CFG.heads, hd = CFG.headDim, ff = CFG.ffn, S = m.S;
+  const sz = {
+    x: S * d * 2,
+    qkv: 3 * S * heads * hd * 2,
+    score: heads * S * S * 2,
+    ffn: S * 2 * ff * 2,
+    latv: CFG.latentChannels * m.Tl * m.Hl * m.Wl * 2,
+    lata: 2 * CFG.audioChannels * m.Ta * 2,
+    pix: 3 * m.frames * m.H * m.W,
+    wave: 2 * m.samples * 2,
+    velv: m.Nv * 96 * 2,
+    vela: m.Na * 32 * 2,
+    txt: m.Nt * 5120 * 2
+  };
+  document.querySelectorAll('[data-size]').forEach(el => {
+    const v = sz[el.dataset.size];
+    if (v === undefined) return;
+    el.textContent = fmtSize(v);
+    el.title = nf(v) + ' bytes';
+  });
+
+  const c = (cls, t) => `<code class="sh ${cls}">${t}</code>`;
+  const A = '<span class="ar">→</span>';
+  const rows = [
+    ['L1', '读入文本', c('text', '字符串') + A + c('core', sh(1, m.Nt)), '—', 'tokenizer 只出整数 id，还没有「含义」'],
+    ['L1', '文本编码（第 50 层）', c('text', sh(1, m.Nt)) + A + c('text', sh(1, m.Nt, 5120)), fmtSize(sz.txt), 'Qwen3-VL-32B 的宽度就是 5120'],
+    ['L1', '投影到主干宽度', c('text', sh(1, m.Nt, 5120)) + A + c('text', sh(m.Nt, d)), '—', '文本行，行宽对齐到 hidden'],
+    ['L1', '目标画布（像素）', c('core', '—') + A + c('video', sh(1, 3, m.frames, m.H, m.W)), fmtSize(sz.pix), 'uint8；整条链路里唯一「看得见」的东西'],
+    ['L1', 'VisualVAE 压缩', c('video', sh(1, 3, m.frames, m.H, m.W)) + A + c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)), fmtSize(sz.latv) + ' bf16', '空间各 ÷16；时间 5n+2（n =（帧数−5）/17）；通道 3 → 24'],
+    ['L1', 'patchify 1×2×2', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(m.Nv, 96)), fmtSize(sz.velv), '一行 96 个数字；行数 × 96 = latent 总数字数'],
+    ['L1', '音频编码', c('audio', sh(2, m.samples)) + A + c('audio', sh(2, CFG.audioChannels, m.Ta)), fmtSize(sz.lata), '32 kHz、hop 800 → 每秒 40 个 latent'],
+    ['L1', '按声道展平', c('audio', sh(2, CFG.audioChannels, m.Ta)) + A + c('audio', sh(m.Na, 32)), fmtSize(sz.vela), '左右声道各 ' + nf(m.Ta) + ' 行'],
+    ['L2', '打包成一条序列', c('core', '三段拼接') + A + c('core', sh(1, S, d)), fmtSize(sz.x), 'index_copy；无 padding，一次请求 = 一条序列'],
+    ['L2', '三张结构张量', c('core', '—') + A + c('core', sh(S) + ' / ' + sh(S) + ' / ' + sh(S, 3)), fmtSize(S * 16), '模态 tag、噪声档位、RoPE 坐标'],
+    ['L3', '进入 block', c('core', sh(1, S, d)) + A + c('core', sh(1, S, d)), fmtSize(sz.x), '残差流宽度恒定'],
+    ['L3', 'QKV 投影', c('core', sh(1, S, d)) + A + c('core', '3 × ' + sh(1, S, heads * hd)), fmtSize(sz.qkv), '7168 = 56 头 × 128 维'],
+    ['L3', '拆成 56 个头', c('core', '3 × ' + sh(1, S, heads * hd)) + A + c('core', '3 × ' + sh(1, heads, S, hd)), '同一份数据', '只是 reshape，不额外占显存'],
+    ['L3', '注意力分数', c('core', sh(1, heads, S, hd)) + A + c('video', sh(1, heads, S, S)), '<span class="vol warn">' + fmtSize(sz.score) + '</span>', '存不下 → 必须 flash 分块融合'],
+    ['L3', '输出投影', c('core', sh(1, heads, S, hd)) + A + c('core', sh(1, S, d)), fmtSize(sz.x), '拼回 7168，再乘 W_o'],
+    ['L3', 'SwiGLU FFN', c('core', sh(1, S, d)) + A + c('core', sh(1, S, 2 * ff)) + A + c('core', sh(1, S, d)), fmtSize(sz.ffn), '28672 = 2 × 14336'],
+    ['L4', '输出头 → 速度场', c('core', sh(1, S, d)) + A + c('video', sh(m.Nv, 96)) + ' + ' + c('audio', sh(m.Na, 32)), fmtSize(sz.velv + sz.vela), '两个头 5376→96 / →32；只保留生成行；见 L4 展开', 'figL4head'],
+    ['L4', 'Euler 更新 latent', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)), '形状不变', '只改数值：x ← r·x + (1−r)·x̂₀；共 ' + nf(m.evals) + ' 次'],
+    ['L4', 'VisualVAE 解码', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(1, 3, m.frames, m.H, m.W)), fmtSize(sz.pix), '回到像素；可按 tile 并行'],
+    ['L4', 'AudioVAE 解码', c('audio', sh(2, CFG.audioChannels, m.Ta)) + A + c('audio', sh(2, m.samples)), fmtSize(sz.wave), '32 kHz 立体声波形'],
+    ['L4', '封装 mp4', c('video', '视频帧') + ' + ' + c('audio', '波形') + A + c('out', 'mp4'), '—', 'H.264 24 fps + AAC 立体声']
+  ];
+  const fl = document.getElementById('formulaLine');
+  if (fl) fl.textContent = `${nf(m.Nt)} ＋ ${nf(m.condV + m.condA)} ＋ ${nf(m.Na)} ＋ ${m.Tl} × ${m.Hl / 2} × ${m.Wl / 2} ＝ ${nf(S)} 行`;
+
+  const body = document.getElementById('ledgerBody');
+  if (body) body.innerHTML = rows.map((r, i) =>
+    `<tr><td class="n">${String(i + 1).padStart(2, '0')}</td>` +
+    `<td><span class="lvtag ${r[0].toLowerCase()}">${r[0]}</span></td>` +
+    `<td class="act">${r[5] ? `<a class="jump" href="#${r[5]}">${r[1]}</a>` : r[1]}</td>` +
+    `<td class="fx">${r[2]}</td>` +
+    `<td>${r[3]}</td><td class="why">${r[4]}</td></tr>`
+  ).join('');
+}
+
+/* wiring */
+document.getElementById('dur').addEventListener('input', render);
+['aspect','shortEdge','steps','keyframes','refImg','refVid','refAud'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) el.addEventListener('change', render);
+});
+document.getElementById('textTokens').addEventListener('input', render);
+document.getElementById('refImg').addEventListener('input', render);
+document.getElementById('refVid').addEventListener('input', render);
+document.getElementById('refAud').addEventListener('input', render);
+document.getElementById('refImg').addEventListener('change', render);
+document.getElementById('refVid').addEventListener('change', render);
+document.getElementById('refAud').addEventListener('change', render);
+
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.variant = btn.dataset.tab;
+    if (state.variant === 'fl2va' && state.keyframes < 1) state.keyframes = 1;
+    history.replaceState(null, '', '#' + state.variant);
+    render();
+  });
+});
+
+/* layered nav + 逐层展开 */
+const LEVEL_IDS = ['lv-l0', 'lv-l1', 'lv-l2', 'lv-l3', 'lv-l4'];
+document.querySelectorAll('.readbar [data-go]').forEach(b => {
+  b.addEventListener('click', () => {
+    const card = document.getElementById(b.dataset.go);
+    if (!card) return;
+    if (card.tagName === 'DETAILS') card.open = true;
+    card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+let stepIdx = 0;
+const stepBtn = document.getElementById('stepMode');
+function stepLabel(){
+  return stepIdx >= LEVEL_IDS.length - 1 ? '回到 L0 ↺' : '下一层 L' + (stepIdx + 1) + ' ▶';
+}
+stepBtn.addEventListener('click', () => {
+  stepIdx = stepIdx >= LEVEL_IDS.length - 1 ? 0 : stepIdx + 1;
+  LEVEL_IDS.forEach((id, i) => {
+    const el = document.getElementById(id);
+    if (el) el.open = i <= stepIdx;
+  });
+  const target = document.getElementById(LEVEL_IDS[stepIdx]);
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  stepBtn.textContent = stepLabel();
+});
+stepBtn.textContent = stepLabel();
+
+document.getElementById('expandAll').addEventListener('click', () => {
+  const cards = [...document.querySelectorAll('details.card')];
+  const allOpen = cards.every(c => c.open);
+  cards.forEach(c => { c.open = !allOpen; });
+  document.getElementById('expandAll').textContent = allOpen ? '全部展开' : '全部折叠';
+});
+
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+window.addEventListener('beforeprint', () => document.querySelectorAll('details.card').forEach(c => c.open = true));
+
+/* deep links: #t2va / #fl2va / #ref2va, plus section ids that may sit inside collapsed cards */
+const VARIANTS = ['t2va', 'fl2va', 'ref2va'];
+function variantFromHash(){
+  const v = (location.hash || '').replace('#', '');
+  return VARIANTS.includes(v) ? v : null;
+}
+function revealHash(){
+  const id = (location.hash || '').replace('#', '');
+  if (!id || VARIANTS.includes(id)) return;
+  const el = document.getElementById(id);
+  if (!el) return;
+  let node = el;
+  while (node && node.closest){
+    const d = node.closest('details');
+    if (!d) break;
+    d.open = true;
+    node = d.parentElement;
+  }
+  el.scrollIntoView({ block: 'start' });
+}
+const initial = variantFromHash();
+if (initial) state.variant = initial;
+window.addEventListener('hashchange', () => {
+  const v = variantFromHash();
+  if (v) { state.variant = v; render(); }
+  revealHash();
+});
+
+render();
+revealHash();
+</script>
+</body>
+</html>

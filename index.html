@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>技术报告 · Kevinnest</title>
+<style>
+  :root{--ink:#0e1520;--muted:#5c6a78;--faint:#8794a3;--line:#e3e8ef;--bg:#f5f7fa;--blue:#2f6fed}
+  *{box-sizing:border-box}
+  body{
+    margin:0;min-height:100vh;color:var(--ink);font:15px/1.7 "Segoe UI",system-ui,-apple-system,"Microsoft YaHei UI","PingFang SC",sans-serif;
+    background:radial-gradient(1200px 500px at 15% -10%,#eef3fb 0%,transparent 70%),radial-gradient(900px 400px at 100% 0%,#fdf1e6 0%,transparent 65%),var(--bg);
+  }
+  .wrap{max-width:880px;margin:0 auto;padding:56px 22px 80px}
+  h1{font-size:22px;margin:0 0 6px;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 30px}
+  .lst{display:flex;flex-direction:column;gap:12px}
+  a.card{
+    display:block;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;
+    text-decoration:none;color:inherit;transition:.16s;box-shadow:0 1px 2px rgba(16,24,40,.04)
+  }
+  a.card:hover{border-color:#b9cdf3;box-shadow:0 6px 20px rgba(47,111,237,.1);transform:translateY(-1px)}
+  a.card .t{font-size:15.5px;font-weight:600;margin-bottom:5px}
+  a.card .t span{font-size:11.5px;color:var(--faint);font-weight:500;margin-left:8px;font-family:ui-monospace,Consolas,monospace}
+  a.card .d{font-size:12.5px;color:var(--muted)}
+  .fmt{display:inline-block;font-size:11px;color:#1c48bf;background:#eef3ff;border:1px solid #cfdeff;border-radius:6px;padding:2px 6px;margin-right:6px}
+  footer{margin-top:34px;font-size:12px;color:var(--faint);line-height:1.9}
+  footer code{font-family:ui-monospace,Consolas,monospace;background:#fff;border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>技术报告 · Kevinnest</h1>
+  <p class="sub">单文件 HTML，离线可开；托管在 GitHub Pages。</p>
+
+  <div class="lst">
+    <a class="card" href="./minimax-h3-arch.html">
+      <div class="t">MiniMax-H3 全链路架构与 Shape 变化<span>minimax-h3-arch.html</span></div>
+      <div class="d">
+        <span class="fmt">L0–L4 分层</span>
+        从「一句话」到「mp4」，逐层看张量形状怎么变：三路编码 → packed 序列 → 50 层单流 Transformer → 双头速度场 → 双 VAE 解码；
+        附 21 步 Shape 台账、参数实时联动。
+      </div>
+    </a>
+  </div>
+
+  <footer>
+    新增报告：把 <code>xxx.html</code> 放到仓库根目录，再在这个 <code>index.html</code> 里加一条 <code>&lt;a class="card"&gt;</code> 即可。<br>
+    页面地址形如 <code>https://kevinnest.github.io/minimax-h3-arch.html</code>。
+  </footer>
+</div>
+</body>
+</html>
