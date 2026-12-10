@@ -1,6 +1,6 @@
-# gh-pages · GitHub Pages 发布包
+# Kevinnest.github.io · 发布包
 
-这个目录就是仓库 **`Kevinnest/gh-pages`** 的根目录内容。
+这个目录就是仓库 **`Kevinnest/Kevinnest.github.io`**（用户主页站）的根目录内容。
 
 ```
 index.html               # 目录页（访问站点根路径时显示；不需要可以删）
@@ -9,45 +9,25 @@ minimax-h3-arch.html     # 报告本体，单文件、无外部依赖
 README.md                # 本文件
 ```
 
-发布后的地址（项目页，路径里带仓库名）：
+线上地址（无项目名前缀，因为仓库名就是 `<用户名>.github.io`）：
 
-- https://kevinnest.github.io/gh-pages/ → 目录页
-- https://kevinnest.github.io/gh-pages/minimax-h3-arch.html → 报告
+- https://kevinnest.github.io/ → 目录页
+- https://kevinnest.github.io/minimax-h3-arch.html → 报告
 
-> 想要像 `https://kevinnest.github.io/minimax-h3-arch.html` 这种**不带 `/gh-pages/`** 的地址，
-> 需要把仓库改名成 `Kevinnest.github.io`（GitHub → Settings → Rename），
-> 然后 `git remote set-url origin https://github.com/Kevinnest/Kevinnest.github.io.git`，
-> Pages 里重新选一次分支即可，文件不用动。
+> 历史：仓库原本叫 `gh-pages`（项目站，地址带 `/gh-pages/`），2026-12-10 已重命名为
+> `Kevinnest.github.io`，Pages 配置（`master` / `(root)`）自动跟随，旧路径 `/gh-pages/...` 现在返回 404。
 
 ---
 
-## 现在只差一步 push
+## 发布状态
 
-仓库已建好、内容还是空的。本目录已经 `git init` + commit + 配好 remote 和公司代理，
-直接执行：
-
-```powershell
-cd gh-pages
-git push -u origin master
-```
-
-首次会弹 GitHub 登录窗（Git Credential Manager）：**用户名**填 `Kevinnest`，
-**密码**处填 **Personal Access Token**（不是登录密码）。
-Token：GitHub → Settings → Developer settings → Personal access tokens →
-Fine-grained tokens → 只给 `gh-pages` 仓库 **Contents: Read and write**。
-
-> 本机 SSH 到 github.com 不通（22 / 443 都超时），所以用 HTTPS；
-> 直连也被墙，已在 `.git/config` 里配了公司代理 `http://proxyde.huawei.com:8080`。
-
----
-
-## 然后开启 Pages（一次性）
-
-仓库 **Settings → Pages**：
-
-- Source 选 **Deploy from a branch**
-- Branch 选 **master**，目录选 **/ (root)** → **Save**
-- 等 30–60 秒，打开 https://kevinnest.github.io/gh-pages/minimax-h3-arch.html
+| 项 | 值 |
+|---|---|
+| 仓库 | https://github.com/Kevinnest/Kevinnest.github.io |
+| 默认分支 | `master` |
+| Pages | Deploy from a branch → `master` / `(root)`，状态 `built` |
+| 站点 | https://kevinnest.github.io/ |
+| 构建 | 每次 push 自动跑 `pages build and deployment`，约 30–60 秒 |
 
 ## 以后更新报告
 
@@ -61,27 +41,41 @@ git push
 
 推送后 30–60 秒生效；浏览器强刷（Ctrl+F5）避免缓存。
 
-## 另一条路：网页上传（不需要 git 和代理）
+## 新增一份报告
 
-1. 打开 https://github.com/Kevinnest/gh-pages
-2. **Add file → Upload files**，把 `index.html`、`minimax-h3-arch.html` 拖进去 → Commit
-3. **Add file → Create new file**，文件名 `.nojekyll`（内容留空）→ Commit
-4. 再做上面的「开启 Pages」
+1. 把 `new-report.html` 放进本目录并 push
+2. 在本目录的 `index.html` 里加一张卡片：
+
+```html
+<a class="card" href="./new-report.html">
+  <div class="t">标题<span>new-report.html</span></div>
+  <div class="d">一句话说明。</div>
+</a>
+```
+
+3. 访问 `https://kevinnest.github.io/new-report.html`
 
 ---
+
+## 网络与凭证（本机特有）
+
+- **SSH 不通**：github.com 的 22 / 443 都超时，只能用 HTTPS。
+- **直连被墙**：已在 `gh-pages/.git/config` 配了公司代理 `http://proxyde.huawei.com:8080`。
+  离开公司网络时执行 `git config --unset http.proxy`，回来再加回。
+- **凭证**：Git Credential Manager 已缓存 GitHub 凭据，push 不会再弹登录窗；
+  需要重新登录时，密码处填 **Personal Access Token**（不是登录密码）。
 
 ## 常见坑
 
 | 现象 | 原因 / 解决 |
 |---|---|
-| push 报 `Could not connect to server` | 代理没生效：确认 `git config --get http.proxy` 有值；离开公司网就 `git config --unset http.proxy` |
-| push 报 403 / authentication failed | 密码处必须填 PAT，不是 GitHub 登录密码；PAT 过期要重新生成 |
-| push 报 `non-fast-forward` | 远端已有 commit（建仓库时勾了 README）：先 `git pull --rebase origin master` |
-| 打开是 404 | Pages 还没发布完；或仓库名/分支/目录选错；或文件不在所选目录 |
-| 页面样式全丢、显示源码 | 选成了别的目录，或把文件放进了子目录却没写路径 |
-| 私密仓库开不了 Pages | 免费账号只支持公开仓库；私密仓库需要 Pro/Team |
-| 改了没生效 | 等 Actions 里 `pages build and deployment` 跑完，再强刷 |
-| 中文乱码 | 文件必须是 UTF-8（本目录已是） |
+| push 报 `Could not connect to server` | 代理没生效：`git config --get http.proxy` 应有值 |
+| push 报 403 / authentication failed | 密码处必须填 PAT；PAT 过期要重新生成 |
+| push 报 `non-fast-forward` | 先 `git pull --rebase origin master` |
+| 打开 404 | 构建还没跑完；或文件不在 `master` 根目录 |
+| 旧 `/gh-pages/...` 链接 404 | 仓库已改名，Pages 不做旧路径跳转，更新外链即可 |
+| 改了没生效 | 等 Actions 里 `pages build and deployment` 完成，再强刷 |
+| 私密仓库开不了 Pages | 免费账号只支持公开仓库 |
 
 ## 体积与限制
 
