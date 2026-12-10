@@ -386,24 +386,18 @@
     border:1px solid #dbe6f7;color:#33414f;font-size:12.5px
   }
   .hero-line b{font-family:var(--mono);color:#1a3f9e}
+  .pcode{margin:0;padding:13px 15px;background:#f7f9fc;border:1px solid #e3e8ef;border-radius:11px;overflow:auto;font:12.2px/1.75 var(--mono);white-space:pre;tab-size:4;color:#24303f}
+  .pcode .c{color:#8794a3}
+  .pcode .k{color:#1c48bf;font-weight:600}
+  .pcode .live{color:#b85f14;font-weight:700}
+  @media (max-width:760px){.pcode{font-size:11px}}
   .sec{display:flex;align-items:center;gap:10px;margin:10px 2px 0;font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:var(--faint);font-weight:700}
   .sec::after{content:"";flex:1;height:1px;background:var(--line)}
   .gloss{display:grid;grid-template-columns:repeat(auto-fit,minmax(216px,1fr));gap:10px}
   .gloss div{border:1px solid #eef1f6;border-radius:10px;padding:9px 11px;background:#fcfdff}
   .gloss b{display:block;font-size:12.5px;margin-bottom:3px;color:#1d2836}
   .gloss span{font-size:11.5px;color:var(--muted);line-height:1.6}
-  .journey{list-style:none;margin:0;padding:0}
-  .journey li{position:relative;display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;padding-bottom:15px;align-items:start}
-  .journey li::before{content:"";position:absolute;left:16px;top:32px;bottom:0;width:2px;background:#e6ecf4}
-  .journey li:last-child::before{display:none}
-  .journey .jn{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#eef3ff;border:1px solid #cfdeff;color:#1c48bf;font:700 13px/1 var(--mono);position:relative;z-index:1}
-  .journey .jt b{display:block;font-size:13.5px;margin:5px 0 3px}
-  .journey .jt span{font-size:12.5px;color:#4a5766;line-height:1.65;display:block}
-  .journey .jt em{font-style:normal;color:var(--faint)}
-  .journey .js{display:flex;flex-direction:column;gap:4px;align-items:flex-end;padding-top:5px}
   @media (max-width:860px){
-    .journey li{grid-template-columns:34px minmax(0,1fr)}
-    .journey .js{grid-column:2;align-items:flex-start;padding-top:7px}
   }
 
   @media print{
@@ -568,15 +562,15 @@
       </p>
       <p class="hero-line">一句话 + 一张图 → <b data-num="S">—</b> 行 token → <b data-num="evals">—</b> 次前向 → <b data-num="frames">—</b> 帧画面 + 32 kHz 立体声</p>
       <p style="margin:9px 0 0;font-size:12.5px;color:#4a5766">
-        下面按 <b>5 个抽象层级</b> 逐步展开：L0 只讲 5 个形状，每往下走一层只多一件事；最后用一张 <b>21 步的 Shape 台账</b> 把从「一句话」到「mp4」的每一次形状变化串起来。左上角参数一改，全站数字实时重算。
+        全文分两遍读：<b>第一遍</b>跟着数据走 5 个抽象层级（只关心形状的量级）；<b>第二遍</b>把每个组件单独拆开（含一节专门讲「条件调制表」）。附录是随时可查的表格。左上角参数一改，全站数字实时重算。
       </p>
-      <div class="path">
-        <a href="#levels">① 分 5 层看 Shape（推荐）</a>
+            <div class="path">
+        <a href="#levels">① 第一遍 · 5 个层级</a>
         <a href="#ledger">② 21 步 Shape 台账</a>
-        <a href="#journey">③ 3 分钟走一遍</a>
-        <a href="#fig1">④ 架构大图</a>
-        <a href="#change">⑤ 输入变了怎么变</a>
-        <a href="#calc">⑥ 公式与细节</a>
+        <a href="#fig1">③ 架构全景图</a>
+        <a href="#deep">④ 第二遍 · 组件深挖</a>
+        <a href="#shapeTable">⑤ Shape 速查</a>
+        <a href="#calc">⑥ 公式细看</a>
       </div>
       <div class="facts">
         <span class="fact">hidden <b>5376</b></span>
@@ -590,9 +584,19 @@
         <span class="fact">33B dense（13B 在 AdaLN）</span>
       </div>
     </section>
+    <section class="panel" style="padding:15px 16px">
+      <h2 style="margin-bottom:11px">先认识 6 个词，后面就都能看懂</h2>
+      <div class="gloss">
+        <div><b>latent（潜变量）</b><span>压缩后的数据。视频的 latent 是一串浮点数（例如 24×72×48×84），不是画面。</span></div>
+        <div><b>token / 行</b><span>模型真正处理的最小单位。1 个视频行 ≈ 32×32 像素 × 4 帧，带 96 个数字。</span></div>
+        <div><b>packed 序列</b><span>把文本、音频、视频的所有 token 拼成一条长序列；模型全程只看到这一条。</span></div>
+        <div><b>VAE</b><span>负责「压缩 / 还原」的卷积网络：编码把像素压成 latent，解码把 latent 还原成像素。</span></div>
+        <div><b>AdaLN</b><span>时间步与模态的「旋钮」：每层给每一行不同的缩放 / 平移，模型靠它知道「现在多吵、这行是什么」。</span></div>
+        <div><b>σ（噪声水平）</b><span>1 = 纯噪声，0 = 干净。所谓生成，就是把 σ 从 1 走到 0。</span></div>
+      </div>
+    </section>
 
-    <div class="sec" id="levels">分层阅读 · 从 5 个形状，到 21 步台账</div>
-
+    <div class="sec" id="levels">第一遍 · 跟着数据走 5 层（只关心形状的量级）</div>
     <section class="panel" style="padding:12px 15px">
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <span style="font:700 10px/1 var(--sans);letter-spacing:1px;color:var(--faint);text-transform:uppercase;flex:none">一句话记住</span>
@@ -600,7 +604,6 @@
       </div>
       <div class="hintline" style="margin-top:8px">当前算例：<span class="mono" id="formulaLine">—</span>。这条式子只在 L1–L2 用得上，L3/L4 不会改变它。</div>
     </section>
-
     <div class="lvlwrap">
     <div class="readbar" role="navigation" aria-label="抽象层级">
       <span class="rl">层级</span>
@@ -976,7 +979,7 @@
           <div class="sub-b">
             <figure class="fig" id="figL4head">
               <div class="diagram">
-                <svg viewBox="0 0 1280 330" role="img" aria-label="输出头：整条序列先过最后一次 AdaLN，再分两个线性头输出 96 维与 32 维，按 tag 取生成行，散回 latent 网格">
+                <svg viewBox="0 0 1280 330" role="img" aria-label="输出头：整条序列先过最后一次 AdaLN，再分两个线性头输出 96 维与 32 维，再各自挑出视频行与音频行，散回 latent 网格">
                   <rect class="nd core" x="14" y="100" width="196" height="120" rx="11"/>
                   <text class="nt" x="112" y="132" text-anchor="middle">末层 hidden</text>
                   <text class="shn" x="112" y="156" text-anchor="middle" data-shape="packed">—</text>
@@ -985,7 +988,7 @@
                   <rect class="nd cond" x="246" y="100" width="180" height="120" rx="11"/>
                   <text class="nt" x="336" y="132" text-anchor="middle">norm_out + AdaLN</text>
                   <text class="ns" x="336" y="156" text-anchor="middle">逐行 shift / scale</text>
-                  <text class="ns" x="336" y="178" text-anchor="middle">按 (噪声档位, 模态) 查表</text>
+                  <text class="ns" x="336" y="178" text-anchor="middle">只按噪声档位查表 · 不分模态</text>
 
                   <rect class="nd video" x="470" y="38" width="250" height="104" rx="11"/>
                   <text class="nt" x="595" y="66" text-anchor="middle">视频头 · Linear</text>
@@ -998,14 +1001,14 @@
                   <text class="ns" x="595" y="262" text-anchor="middle">32 = 音频 latent 通道数</text>
 
                   <rect class="nd core" x="760" y="38" width="210" height="104" rx="11"/>
-                  <text class="nt" x="865" y="66" text-anchor="middle">只取生成行</text>
-                  <text class="ns" x="865" y="88" text-anchor="middle">index_select tag = 0</text>
-                  <text class="ns" x="865" y="110" text-anchor="middle">视频行 <tspan data-num="Nv">—</tspan> / <tspan data-num="S">—</tspan></text>
+                  <text class="nt" x="865" y="66" text-anchor="middle">挑出全部视频行</text>
+                  <text class="ns" x="865" y="88" text-anchor="middle">index_select video_indices</text>
+                  <text class="ns" x="865" y="110" text-anchor="middle">条件 <tspan data-num="condV">—</tspan> + 目标 <tspan data-num="Nv">—</tspan> 行</text>
 
                   <rect class="nd core" x="760" y="190" width="210" height="104" rx="11"/>
-                  <text class="nt" x="865" y="218" text-anchor="middle">只取生成行</text>
-                  <text class="ns" x="865" y="240" text-anchor="middle">index_select tag = 2</text>
-                  <text class="ns" x="865" y="262" text-anchor="middle">音频行 <tspan data-num="Na">—</tspan></text>
+                  <text class="nt" x="865" y="218" text-anchor="middle">挑出全部音频行</text>
+                  <text class="ns" x="865" y="240" text-anchor="middle">index_select audio_indices</text>
+                  <text class="ns" x="865" y="262" text-anchor="middle">条件 <tspan data-num="condA">—</tspan> + 目标 <tspan data-num="Na">—</tspan> 行</text>
 
                   <rect class="nd out" x="1010" y="38" width="256" height="104" rx="11"/>
                   <text class="nt" x="1138" y="66" text-anchor="middle">速度场 v（视频）</text>
@@ -1025,7 +1028,7 @@
                   <path class="eg video" d="M974,90 H1004" marker-end="url(#arV)"/>
                   <path class="eg audio" d="M974,242 H1004" marker-end="url(#arA)"/>
 
-                  <text class="ns" x="640" y="318" text-anchor="middle" fill="#8794a3">两个头都对整条序列的 <tspan data-num="S">—</tspan> 行算一遍，再按 tag 只留下 <tspan data-num="Nv">—</tspan> + <tspan data-num="Na">—</tspan> 行，其余行的输出直接丢弃</text>
+                  <text class="ns" x="640" y="318" text-anchor="middle" fill="#8794a3">两个头都对整条序列的 <tspan data-num="S">—</tspan> 行算一遍，再各自 index_select 留下视频行与音频行（含条件行）；文本行的输出直接丢弃，采样器只更新目标行</text>
                 </svg>
               </div>
               <figcaption>输出头 · 一次 forward 的最后一步：<b>整条序列先过最后一次 AdaLN</b>（<span class="mono">final_adaln_out = 10752 = 2 × 5376</span>），然后分成两个线性头——一个把 5376 维压成 96 维（视频行），一个压成 32 维（音频行）。</figcaption>
@@ -1098,21 +1101,7 @@
       </div>
     </section>
     </div>
-
-    <div class="sec">A · 生词表与直觉（读 L0–L4 时遇到不认识的词，就回来查这里）</div>
-    <section class="panel" style="padding:15px 16px">
-      <h2 style="margin-bottom:11px">先认识 6 个词，后面就都能看懂</h2>
-      <div class="gloss">
-        <div><b>latent（潜变量）</b><span>压缩后的数据。视频的 latent 是一串浮点数（例如 24×72×48×84），不是画面。</span></div>
-        <div><b>token / 行</b><span>模型真正处理的最小单位。1 个视频行 ≈ 32×32 像素 × 4 帧，带 96 个数字。</span></div>
-        <div><b>packed 序列</b><span>把文本、音频、视频的所有 token 拼成一条长序列；模型全程只看到这一条。</span></div>
-        <div><b>VAE</b><span>负责「压缩 / 还原」的卷积网络：编码把像素压成 latent，解码把 latent 还原成像素。</span></div>
-        <div><b>AdaLN</b><span>时间步与模态的「旋钮」：每层给每一行不同的缩放 / 平移，模型靠它知道「现在多吵、这行是什么」。</span></div>
-        <div><b>σ（噪声水平）</b><span>1 = 纯噪声，0 = 干净。所谓生成，就是把 σ 从 1 走到 0。</span></div>
-      </div>
-    </section>
-
-    <!-- 图 1 端到端 -->
+    <div class="sec" id="deep">第二遍 · 逐个组件深挖（按数据流顺序，06 是条件调制表）</div>
     <details class="card" open>
       <summary>
         <span class="idx">图</span>
@@ -1216,7 +1205,7 @@
               <!-- heads -->
               <rect class="nd video" x="150" y="690" width="380" height="64" rx="9"/>
               <text class="nt" x="340" y="720" text-anchor="middle">proj_out：5376 → 96（fp32）</text>
-              <text class="ns" x="340" y="740" text-anchor="middle">index_select 视频目标行 → (n_v, 96)</text>
+              <text class="ns" x="340" y="740" text-anchor="middle">index_select 全部视频行 → (n_v, 96)</text>
               <rect class="nd audio" x="750" y="690" width="380" height="64" rx="9"/>
               <text class="nt" x="940" y="720" text-anchor="middle">audio_proj_out：5376 → 32</text>
               <text class="ns" x="940" y="740" text-anchor="middle">取全部音频行 → (n_a, 32)</text>
@@ -1263,232 +1252,6 @@
         </div>
       </div>
     </details>
-
-    <div class="sec">B · 跟着一条数据走一遍（上面的文字版补充：10 个动作）</div>
-    <details class="card" open id="journey">
-      <summary>
-        <span class="idx">走</span>
-        <h3>10 步文字版走读：从一句话到 mp4<em>和上面 L1 → L4 一一对应；默认算例 10 s · 768p · 16:9 · 2048 token</em></h3>
-        <span class="tag core">入门</span>
-        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
-      </summary>
-      <div class="card-b">
-        <ol class="journey">
-          <li>
-            <div class="jn">1</div>
-            <div class="jt"><b>你给的是文字和图片</b><span>文本进 tokenizer 变成 token id；图片保持像素。此刻还没有任何「视频」存在。</span></div>
-            <div class="js"><code class="sh text">字符串</code><code class="sh video" data-shape="vPix">—</code></div>
-          </li>
-          <li>
-            <div class="jn">2</div>
-            <div class="jt"><b>图片先被「压缩」</b><span>VisualVAE 把每 16×16 像素压成 1 个点、每 4 帧留 1 帧，每个点 24 个通道。1344×768 &amp; 243 帧 → 84×48 &amp; 72 帧。</span></div>
-            <div class="js"><code class="sh video" data-shape="vLat">—</code></div>
-          </li>
-          <li>
-            <div class="jn">3</div>
-            <div class="jt"><b>再切成 token（行）</b><span>每 2×2 个点（正好 32×32 像素）加 4 帧合成 1 行，每行 96 个数字。视频一共 <b data-num="Nv">—</b> 行。</span></div>
-            <div class="js"><code class="sh video" data-shape="vRows">—</code></div>
-          </li>
-          <li>
-            <div class="jn">4</div>
-            <div class="jt"><b>文字变成向量</b><span><b data-num="Nt">—</b> 个词 → 同样多的 5120 维向量（Qwen3-VL-32B 第 50 层）→ 投影到 5376 维。</span></div>
-            <div class="js"><code class="sh text" data-shape="txtEmb">—</code><code class="sh text" data-shape="txtRows">—</code></div>
-          </li>
-          <li>
-            <div class="jn">5</div>
-            <div class="jt"><b>音频压成「每秒 40 个」</b><span>32 kHz 波形 → 每秒 40 个 latent、每个 32 维；左右声道各一块，共 <b data-num="Na">—</b> 行。</span></div>
-            <div class="js"><code class="sh audio" data-shape="aLat">—</code><code class="sh audio" data-shape="aRows">—</code></div>
-          </li>
-          <li>
-            <div class="jn">6</div>
-            <div class="jt"><b>拼成一条长序列</b><span>文本 <b data-num="Nt">—</b> + 音频 <b data-num="Na">—</b> + 视频 <b data-num="Nv">—</b> = <b data-num="S">—</b> 行（有关键帧 / 参考时再加条件行）。这是模型唯一看到的东西。</span></div>
-            <div class="js"><code class="sh core" data-shape="packed">—</code></div>
-          </li>
-          <li>
-            <div class="jn">7</div>
-            <div class="jt"><b>50 层反复「互相看」</b><span>每层 56 个注意力头让所有行互相注意，再过 FFN；<b>形状从头到尾不变</b>，变的只是数值。</span></div>
-            <div class="js"><code class="sh core" data-shape="blkOut">—</code></div>
-          </li>
-          <li>
-            <div class="jn">8</div>
-            <div class="jt"><b>两个头给出「该往哪挪」</b><span>视频行每行输出 96 个数字（这一小块该怎么改），音频行输出 32 个。</span></div>
-            <div class="js"><code class="sh video" data-shape="velV">—</code><code class="sh audio" data-shape="velA">—</code></div>
-          </li>
-          <li>
-            <div class="jn">9</div>
-            <div class="jt"><b>重复 <span data-num="evals">—</span> 次，噪声就变成内容</b><span>每次按 σ 从 1 往 0 挪一小步；条件行（关键帧、参考）固定在原地不动。</span></div>
-            <div class="js"><code class="sh video" data-shape="latOut">—</code><code class="sh audio" data-shape="audOut">—</code></div>
-          </li>
-          <li>
-            <div class="jn">10</div>
-            <div class="jt"><b>解码成画面和声音</b><span>VisualVAE 把 latent 还原成像素、AudioVAE 还原成波形，封装成 mp4。</span></div>
-            <div class="js"><code class="sh video" data-shape="pixOut">—</code><code class="sh audio" data-shape="wavOut">—</code></div>
-          </li>
-        </ol>
-        <div class="hintline" style="margin-top:2px">想看清模块之间怎么连 → 往下看 <a href="#fig1">图 1</a>；想查确切数字 → <a href="#shapeTable">Shape 速查表</a>；想懂公式 → <a href="#calc">C 部分</a>（默认折叠）。</div>
-      </div>
-    </details>
-
-    <!-- 00 端到端速览 -->
-    <details class="card" open id="shapeTable">
-      <summary>
-        <span class="idx">00</span>
-        <h3>端到端 Shape 速览（组件级附录）<em>按左侧参数实时计算；按「阶段」而不是按「层级」列</em></h3>
-        <span class="tag core">主线</span>
-        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
-      </summary>
-      <div class="card-b">
-        <div class="tbody-wrap">
-          <table class="tbl">
-            <thead>
-              <tr><th>#</th><th>阶段</th><th>张量</th><th>shape</th><th>说明</th></tr>
-            </thead>
-            <tbody>
-              <tr><td>1</td><td class="k">用户输入</td><td>文本 / 图片 / 视频 / 音频</td><td class="s" data-shape="raw">—</td><td>长度不定；参考文件 ≤ 12 个</td></tr>
-              <tr><td>2</td><td class="k">Context-IR</td><td>结构化 IR 文本</td><td class="s">字符串（≈ N<sub>t</sub> token）</td><td>闭源；把多模态上下文序列化成 H3 可读形式</td></tr>
-              <tr><td>3</td><td class="k">Tokenizer</td><td>input_ids</td><td class="s" data-shape="txtIds">—</td><td>Qwen2TokenizerFast + H3 特制 token（<code>&lt;d&gt;</code> 等）</td></tr>
-              <tr><td>4</td><td class="k">H3-Encoder（Qwen3-VL-32B, 第 50 层）</td><td>prompt_embeds</td><td class="s" data-shape="txtEmb">—</td><td>取 hidden_states[50]，不是最后一层</td></tr>
-              <tr><td>5</td><td class="k">目标视频画布</td><td>RGB 像素</td><td class="s" data-shape="vPix">—</td><td>短边 768、面积上限 768×1344、两轴取 32 倍数</td></tr>
-              <tr><td>6</td><td class="k">VisualVAE encode</td><td>视频 latent</td><td class="s" data-shape="vLat">—</td><td>空间 16×、时间 4×、24 通道</td></tr>
-              <tr><td>7</td><td class="k">patchify 1×2×2</td><td>视频行</td><td class="s" data-shape="vRows">—</td><td>24×1×2×2 = 96 维/行</td></tr>
-              <tr><td>8</td><td class="k">AudioVAE encode</td><td>音频 latent → 行</td><td class="s" data-shape="aRows">—</td><td>32 kHz、40 latent/s、32 通道、channel-major</td></tr>
-              <tr><td>9</td><td class="k">打包 packed</td><td>单条序列</td><td class="s" data-shape="packed">—</td><td>[text | 条件 | 目标音频 | 目标视频]</td></tr>
-              <tr><td>10</td><td class="k">DiT 单层</td><td>Q / K / V</td><td class="s" data-shape="qkv">—</td><td>56×128 = 7168 &gt; hidden 5376</td></tr>
-              <tr><td>11</td><td class="k">DiT 单层</td><td>attention scores</td><td class="s" data-shape="scores">—</td><td>必须 flash / 融合，物化不可能</td></tr>
-              <tr><td>12</td><td class="k">输出头</td><td>速度场（video / audio）</td><td class="s" data-shape="vel">—</td><td>只对生成行取值</td></tr>
-              <tr><td>13</td><td class="k">采样结束</td><td>latents</td><td class="s" data-shape="latOut">—</td><td>Euler：<span data-num="evals">—</span> 次 forward（video shift 12 / audio shift 3）</td></tr>
-              <tr><td>14</td><td class="k">双 VAE 解码</td><td>像素 + 波形</td><td class="s" data-shape="decoded">—</td><td>ViT 解码器 + DAC 系音频解码器</td></tr>
-              <tr><td>15</td><td class="k">封装</td><td>mp4</td><td class="s" data-shape="mp4">—</td><td>24 fps H.264 + AAC 32 kHz stereo</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="callout"><span class="ic">!</span><span>表中 <span data-num="S">—</span> 个 token 是<b>一条</b>序列；H3 不做 padding，也不做 per-modality 分块——一次请求 = 一个 attention document，batch 轴只是复制。</span></div>
-      </div>
-    </details>
-
-    <details class="card" open id="change">
-      <summary>
-        <span class="idx">变</span>
-        <h3>输入改了，Shape 怎么变<em>三个数决定整条序列</em></h3>
-        <span class="tag core">速查</span>
-        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
-      </summary>
-      <div class="card-b">
-        <div class="callout green"><span class="ic">Σ</span><span>不论哪种输入，序列长度只有三个来源：<b>文本 token 数</b> + <b>条件行</b> + <b>目标视频行与目标音频行</b>。其中视频行 = latent 帧数 × (H/32) × (W/32)，音频行 = 2 × 40 × 秒数。</span></div>
-        <div class="tbody-wrap">
-          <table class="tbl">
-            <thead><tr><th>你改的</th><th>中间量怎么变</th><th>对 Shape 的影响</th></tr></thead>
-            <tbody>
-              <tr><td class="k">时长 5 s → 15 s</td><td>帧数向上取到 <span class="mono">17n+5</span>，latent 帧 = <span class="mono">5n+2</span></td><td>视频行 = latent 帧 × 每帧行数。5 s → 124 帧 → 37 帧 → 37296 行；14.4 s → 345 帧 → 102 帧 → 102816 行</td></tr>
-              <tr><td class="k">画幅 16:9 → 1:1</td><td>短边仍 768，受面积上限与 32 倍数约束</td><td>每帧行数 (H/32)×(W/32)：1344×768 → 24×42 = 1008；768×768 → 24×24 = 576（少 43%）</td></tr>
-              <tr><td class="k">短边 768 → 512</td><td>画布整体缩小</td><td>16:9 下每帧行数 1008 → 448；latent 帧数不变</td></tr>
-              <tr><td class="k">文本 2048 → 8192</td><td>线性</td><td>序列长度直接 +6144，其他行不变</td></tr>
-              <tr><td class="k">加 1 张关键帧</td><td>多 1 个 latent 帧的条件行</td><td>+1008 行（tag = 0，t = 0.999，每步不更新）</td></tr>
-              <tr><td class="k">加 1 段 5 s 参考视频</td><td>37 个 latent 帧 + 音轨</td><td>+37296 行视频条件；带音轨再加 +414 行音频条件</td></tr>
-              <tr><td class="k">σ 网格 50 → 20</td><td>只改调度，不改数据</td><td>行数与 shape 全不变；forward 49 → 19，算力同比下降</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="callout"><span class="ic">!</span><span>最重要的一条：<b>改分辨率只影响「每帧行数」，改时长只影响「latent 帧数」，改文本只影响「文本行」</b>——三者相乘 / 相加就得到序列长度 S，不需要重新理解网络。</span></div>
-      </div>
-    </details>
-
-    <div class="sec">C · 公式与细节（想深究再展开）</div>
-
-    <!-- 算 计算流程 -->
-    <details class="card" open id="calc">
-      <summary>
-        <span class="idx">算</span>
-        <h3>计算流程：每一步到底在算什么<em>公式级走查 + 一个带具体数字的 Euler 例子</em></h3>
-        <span class="tag core">原理</span>
-        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
-      </summary>
-      <div class="card-b">
-        <div class="callout violet"><span class="ic">!</span><span><b>先破一个误解：</b>H3 不是把输入图片「变形 / 插帧」成视频。视频是从<b>纯高斯噪声</b>出发、在压缩的 latent 空间里一步步积分出来的；图片、文本、参考音视频只是<b>条件行</b>，它们参与每一步的注意力，改变的是「往哪个方向去噪」。</span></div>
-
-        <h4>① 三路数据 → 行：这里是「压缩」和「投影」，不是「理解」<em>形状见 00 表</em></h4>
-        <div class="tbody-wrap">
-          <table class="tbl">
-            <thead><tr><th>数据</th><th>进来时</th><th>中间做的运算</th><th>交给 Transformer 时</th></tr></thead>
-            <tbody>
-              <tr><td class="k">文本</td><td class="s">UTF-8 字符串</td><td>tokenizer → ids；Embedding 查表 E[ids] → 5120 维浮点；Qwen3-VL-32B 因果自注意力 + MLP 前向，取<b>第 50 层</b>；Linear 5120→5376；2 层 refiner（self-attn + SwiGLU）</td><td class="s">(n_t, 5376)</td></tr>
-              <tr><td class="k">图片 / 关键帧</td><td class="s">uint8 (H,W,3)</td><td>/255 + ImageNet 归一化 → 3D 因果卷积（空间 16×、时间 4×）→ 后验采样 → 24 通道 latent → 逐通道 (z−μ)/σ → patchify 重排 → Linear 96→5376</td><td class="s">(n_v, 5376)</td></tr>
-              <tr><td class="k">音频</td><td class="s">int16 立体声</td><td>重采样到 32 kHz → DAC 卷积编码（hop 800）→ 32 通道 × 40 Hz → 标准化 → channel-major 展平 → Linear 32→5376</td><td class="s">(n_a, 5376)</td></tr>
-              <tr><td class="k">时间步</td><td class="s">标量 t ∈ [0,1]</td><td>256 维 sin/cos 特征 → MLP(5376) → 2688 维；每层再投影成 96768 个调制量</td><td class="s">t_emb (·, 2688)</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="callout"><span class="ic">↳</span><span>一个直觉锚点：<b>每个视频行 ≈ 32×32 像素 × 4 帧</b>（VAE 空间 16×、再 patch 2×；时间 4×）。所以几万行就够覆盖 243 帧的画面——模型从不逐像素、也不逐帧计算。</span></div>
-
-        <h4>② 时间步怎么影响每一层：AdaLN 是唯一入口</h4>
-        <div class="eq">t ∈ [0,1]（t = 1 干净） → 256 维 sin/cos → MLP(5376) → <b>t_emb [2688]</b>
-每层：W_adaln : 2688 → 6 × 5376 × 3 = <b>96768</b>
-      按 (timestep_index, modality_tag) 取一行 → scale / shift / gate 各两组
-
-h = RMSNorm(x) ⊙ (1 + scale) + shift        <i>逐行调制，不是逐层常数</i>
-x ← x + gate_msa ⊙ Attn(h)                  <i>FFN 同理，只是换另一组 scale/shift/gate</i></div>
-
-        <h4>③ 50 层里每层做什么<em>形状从头到尾是 (1, L, 5376)，变的只是数值</em></h4>
-        <div class="eq">Q, K, V = x · W_qkv          5376 → 7168（56 头 × 128）
-QK-RMSNorm(128)            每头独立归一化
-MM-RoPE                    旋转前 96 维 = 2 × 3 轴 × 16 频率
-S = Q · Kᵀ / √128 → softmax → ·V → 拼回 7168 → W_o → 5376
-FFN: h = silu(x·W_g) ⊙ (x·W_u)   各 14336 → W_d → 5376</div>
-
-        <h4>④ 采样：噪声如何一步步变成内容<em>生成真正发生在这里</em></h4>
-        <div class="eq">前向加噪   x_t = t·x₀ + (1 − t)·ε            t = 1 干净，t = 0 纯噪声
-网络输出   v  = <b>数据方向的速度</b>（既不是噪声 ε，也不是干净样本 x₀）
-干净估计   x̂₀ = x_t + σ·v                    σ = 1 − t（是 <b>+</b>，与常见 flow-match 的 − 号相反）
-Euler 一步 r = σ_next / σ
-          x_next = r·x_t + (1 − r)·x̂₀
-σ 网格    linspace(1, 0, N) → σ' = s·σ / (1 + (s − 1)·σ)
-          s = 12（视频）/ 3（音频）；N 个点 → N−1 次 forward，最后 σ_next = 0 直接取 x̂₀</div>
-
-        <div class="sigwrap">
-          <div class="sigchart">
-            <svg id="sigChart" viewBox="0 0 620 210" role="img" aria-label="σ 噪声水平随采样步下降的曲线"></svg>
-          </div>
-          <div class="tbody-wrap">
-            <table class="tbl">
-              <thead><tr><th>#</th><th>噪声</th><th>干净度</th><th>混合比</th></tr></thead>
-              <tbody id="sigRows"></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="hintline" id="sigNote">—</div>
-
-        <h4>⑤ 把公式代进数字：一个 Euler 步长什么样<em>示意值，用来看数量级</em></h4>
-        <div class="tbody-wrap">
-          <table class="tbl">
-            <thead><tr><th>量</th><th>取值</th><th>怎么来的</th></tr></thead>
-            <tbody>
-              <tr><td class="k">当前样本 x_t</td><td class="s">1.20</td><td>上一步的输出（示意）</td></tr>
-              <tr><td class="k">σ → σ_next</td><td class="s">0.80 → 0.60</td><td>调度表里相邻的两点</td></tr>
-              <tr><td class="k">网络输出 v</td><td class="s">−0.50</td><td>50 层 Transformer 的预测</td></tr>
-              <tr><td class="k">干净估计 x̂₀</td><td class="s">0.80</td><td>1.20 + 0.80 × (−0.50)</td></tr>
-              <tr><td class="k">混合比 r</td><td class="s">0.75</td><td>0.60 / 0.80</td></tr>
-              <tr><td class="k">下一步 x_next</td><td class="s">1.10</td><td>0.75 × 1.20 + 0.25 × 0.80</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="hintline">真实张量里这一步是整块 latent 同时做的：视频 (1, 24, 72, 48, 84)、音频 (2, 32, 405)，条件行不参与更新。</div>
-
-        <h4>⑥ 解码：latent 回到像素与波形</h4>
-        <div class="eq">VisualVAE decoder（ViT 结构）   (24, T', H/16, W/16) → (3, F, H, W)，tile 256 / overlap 64
-AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
-封装                             24 fps H.264 + AAC stereo</div>
-
-        <h4>四个最容易卡住的地方</h4>
-        <ul class="mis">
-          <li><span class="x">✕</span><span>「输入图片被逐帧变形 / 插帧成视频」 → <span class="ok">✓</span> 图片只进条件行；画面从噪声生成，连关键帧也是被模型「重画」出来的，所以会有轻微细节漂移。</span></li>
-          <li><span class="x">✕</span><span>「模型逐帧生成 243 帧」 → <span class="ok">✓</span> 一次生成整段 latent（72 个 latent 帧），时间维在 4× 压缩后的空间里一并预测。</span></li>
-          <li><span class="x">✕</span><span>「文本通过 cross-attention 喂进去」 → <span class="ok">✓</span> 文本就在同一条 packed 序列里，靠 self-attention 被所有媒体行「看到」，这是单流架构的关键。</span></li>
-          <li><span class="x">✕</span><span>「50 步 = 50 次前向，且要正负样本各跑一次」 → <span class="ok">✓</span> 50 个 σ 点 = 49 次前向；guidance 已蒸馏，无 CFG、无负样本。</span></li>
-        </ul>
-      </div>
-    </details>
-
-    <!-- 01 输入 + Context-IR -->
     <details class="card">
       <summary>
         <span class="idx">01</span>
@@ -1519,8 +1282,6 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 02 文本通路 -->
     <details class="card">
       <summary>
         <span class="idx">02</span>
@@ -1562,8 +1323,6 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 03 视觉通路 -->
     <details class="card">
       <summary>
         <span class="idx">03</span>
@@ -1606,8 +1365,6 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 04 音频通路 -->
     <details class="card">
       <summary>
         <span class="idx">04</span>
@@ -1649,8 +1406,6 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 05 打包 -->
     <details class="card">
       <summary>
         <span class="idx">05</span>
@@ -1712,11 +1467,116 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 06 Transformer -->
-    <details class="card">
+    <details class="card" open>
       <summary>
         <span class="idx">06</span>
+        <h3>条件调制表：6 个向量怎么来、怎么用<em>「这行是什么模态、此刻多吵」全靠它</em></h3>
+        <span class="tag core">核心</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="strip tight">
+          <div class="box"><div class="bt">① 时间步嵌入</div><div class="bv">timestep_emb (2688)</div><div class="bn">sin/cos 256 → Linear 5376 → SiLU → Linear 2688</div></div>
+          <div class="arr">→</div>
+          <div class="box cool"><div class="bt">② adaln_proj（每层一份）</div><div class="bv">Linear(SiLU(t_emb)) · 2688 → 96768</div><div class="bn">96768 = 6 × 5376 × 3 模态</div></div>
+          <div class="arr">→</div>
+          <div class="box hot"><div class="bt">③ 调制表</div><div class="bv">[num_unique_t, 3, 6×5376]</div><div class="bn">num_unique_t ≪ S：一步里只有少数几种噪声档位</div></div>
+        </div>
+        <p style="margin:13px 0 6px"><b>六个量 = 两个分支各自的一组 (shift, scale, gate)。</b><code class="mono">msa</code> 指多头自注意力分支，<code class="mono">mlp</code> 指 FFN 分支；同一层的 6 个向量由同一次 <code class="mono">adaln_proj</code> 产出，<code class="mono">chunk(6)</code> 的顺序固定为 shift → scale → gate：</p>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>#</th><th>名称</th><th>作用位置</th><th>怎么用</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td class="s">shift_msa</td><td>注意力分支，进 Attn 之前</td><td>平移归一化输出：<code>+ shift</code></td></tr>
+              <tr><td>2</td><td class="s">scale_msa</td><td>注意力分支，进 Attn 之前</td><td>缩放归一化输出：<code>(1 + scale) ⊙ RMSNorm(x)</code></td></tr>
+              <tr><td>3</td><td class="s">gate_msa</td><td>注意力分支，出 Attn 之后</td><td>给整条更新乘门，再回残差：<code>x + gate ⊙ Attn(…)</code></td></tr>
+              <tr><td>4</td><td class="s">shift_mlp</td><td>FFN 分支，进 MLP 之前</td><td>平移（同 1）</td></tr>
+              <tr><td>5</td><td class="s">scale_mlp</td><td>FFN 分支，进 MLP 之前</td><td>缩放（同 2）</td></tr>
+              <tr><td>6</td><td class="s">gate_mlp</td><td>FFN 分支，出 MLP 之后</td><td>乘门后回残差（同 3）</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="derive">
+          <div class="dt">一个 block 的完整计算（每个量都是长度 5376 的向量，按行广播）</div>
+          <div class="drow"><span class="dl">attn</span><span class="dv"><b>h = x + gate_msa ⊙ Attn( (1 + scale_msa) ⊙ RMSNorm(x) + shift_msa )</b></span></div>
+          <div class="drow"><span class="dl">ffn</span><span class="dv"><b>y = h + gate_mlp ⊙ MLP( (1 + scale_mlp) ⊙ RMSNorm(h) + shift_mlp )</b></span></div>
+          <div class="dnote">三个量都<b>按行</b>生效：同一层里文本行、视频行、音频行拿到不同的 scale / shift / gate，这就是「一个 block 同时服务三种模态」的全部机关。公式里的 <code class="mono">1 + scale</code> 让 scale = 0 时等价于不缩放；gate 则直接决定这一支的更新生效多少，是三个量里唯一能「整支关掉」的开关。</div>
+        </div>
+        <p style="margin:13px 0 6px"><b>查表：一行查一次，索引是 (timestep_index, tag)。</b>序列里每行都自带这两个整数（见「打包」那节的三张结构张量），所以再长的序列也不会多算——调制是「算几次、用几万次」：</p>
+        <div class="derive">
+          <div class="drow"><span class="dl">产出</span><span class="dv"><b>adaln_all = adaln_proj.linear(SiLU(timestep_emb))&#160;&#160;# [num_unique_t × 3, 6 × 5376]</b></span></div>
+          <div class="drow"><span class="dl">查表</span><span class="dv"><b>mod[row] = adaln_all[timestep_index[row] * 3 + tag[row]]&#160;&#160;# 6 × 5376</b></span></div>
+          <div class="dnote"><code class="mono">num_unique_t</code> 是这一轮 forward 里出现过的不同噪声档位数：目标行共用同一个 t，条件视频行锁在 t = 0.999，参考音频行恒为 1.0——通常只有个位数，远小于 <b data-num="S">—</b>。</div>
+        </div>
+        <div class="big-num">
+          <div><div class="bt">每层调制参数</div><div class="bv">2688 × 96768</div><div class="bn">≈ 260 M / 层</div></div>
+          <div><div class="bt">50 层合计</div><div class="bv">≈ 13.0 B</div><div class="bn">「33B dense 里有 13B 在 AdaLN」的出处</div></div>
+          <div><div class="bt">最后一代</div><div class="bv">final_adaln_out = 10752</div><div class="bn">= 2 × 5376 · 只有 shift + scale · 不分模态</div></div>
+        </div>
+        <ul class="notes">
+          <li><b>为什么推理可以不加载这 13B：</b>调制量只取决于 (t, tag)，与数据无关，可以预计算并缓存，部署时只留主干 20B。官方仍发布全量权重，是为了让微调能改动这些分支。</li>
+          <li><b>最后一代为什么少一个 gate、也小三倍：</b>它接在最终 norm 之后、两个输出头之前，没有残差可加，所以不需要 gate；查表只按噪声档位、不分模态，所以是 2 × 5376 = 10752，而不是 2 × 5376 × 3。</li>
+          <li><b>与 MoE 的分工：</b>MoE 靠「路由到不同专家」制造条件计算；这里的条件只花在 96768 个调制量上——参数省、零通信，代价是容量扩展不灵活。</li>
+          <li><b>常见误读：</b>AdaLN 不是「给整条序列加一个时间步向量」。它<b>逐行</b>生效，而且不同模态拿不同参数；否则单流模型没法同时服务三种模态。</li>
+        </ul>
+        <details class="sub">
+          <summary><span class="dchev">▸</span>对照代码：一次 forward 的完整流程（AdaLN 一共出现 3 处）</summary>
+          <div class="sub-b">
+            <pre class="pcode"><code># 入参（每行一份）：token_tags (S,) · timestep_indices (S,) · position_ids (S, 3)
+# timestep = 去重后的噪声档位 (T_unique,)；三个 *_indices = 各模态的行在序列里的位置
+
+<span class="k"># ①</span> 三种模态各自投影到 d = 5376，再 scatter 进同一条序列
+video = <span class="k">proj_in</span>(x_video)                            <span class="c"># 96 → d</span>
+audio = <span class="k">audio_proj_in</span>(x_audio)                      <span class="c"># 32 → d</span>
+text  = token_refiner(<span class="k">context_embedder</span>(h_text))     <span class="c"># 5120 → d，再过 2 层 refiner</span>
+x = zeros(1, S, d)
+x = x.index_copy(1, text_indices,  text)                                  <span class="c"># 三次写入，行互不重叠 → </span><span class="live" data-shape="packed">—</span>
+x = x.index_copy(1, video_indices, video)
+x = x.index_copy(1, audio_indices, audio)
+
+<span class="k"># ②</span> 时间嵌入：每个不同的噪声档位只算一次，50 层共用
+t_emb = time_embedder(time_proj(timestep))                                <span class="c"># sin/cos 256 → 5376 → 2688，得 (T_unique, 2688)</span>
+
+<span class="k"># ③</span> 行 → 调制表行号：一次整数乘加（0 视频 / 1 文本 / 2 音频）
+adaln_idx = timestep_indices * 3 + token_tags                             <span class="c"># </span><span class="live" data-shape="tsidx">—</span>
+
+<span class="k"># ④</span> 50 个 block：每个 block 把 t_emb 投成自己的一张表，再按行取 6 个向量
+<span class="k">for</span> blk <span class="k">in</span> transformer_blocks:                               <span class="c"># × 50</span>
+    table = blk.adaln_proj.linear(SiLU(t_emb))                            <span class="c"># (T_unique × 3, 6 × 5376)</span>
+    shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = table.chunk(6, dim=-1)
+
+    h = blk.norm1(x) * (1 + scale_msa[adaln_idx]) + shift_msa[adaln_idx]
+    x = x + gate_msa[adaln_idx] * blk.attn(h, rope)                       <span class="c"># QKV → QK-Norm → MM-RoPE → attention → O</span>
+
+    h = blk.norm2(x) * (1 + scale_mlp[adaln_idx]) + shift_mlp[adaln_idx]
+    x = x + gate_mlp[adaln_idx] * blk.ff(h)                               <span class="c"># SwiGLU：d → 2 × 14336 → d</span>
+
+<span class="k"># ⑤</span> 末段 norm_out：同样逐行调制，但只按噪声档位查表 —— 不分模态
+shift, scale = norm_out.linear(SiLU(t_emb)).chunk(2, dim=-1)              <span class="c"># 各 (T_unique, 5376)</span>
+x = norm_out.norm(x) * (1 + scale[timestep_indices]) + shift[timestep_indices]
+
+<span class="k"># ⑥</span> 两个头都对整条序列算，再各自挑行；文本行不进任何头
+vel_video = <span class="k">proj_out</span>(x).index_select(1, video_indices)              <span class="c"># (n_v, 96)：条件行 + 目标行</span>
+vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indices)        <span class="c"># (n_a, 32)</span></code></pre>
+            <ul class="notes">
+              <li><b>与常见伪代码的三处出入</b>（以官方 <code>transformer_minimax_h3.py</code> 为准）：其一，两次投表前都先过 <code>SiLU</code>；其二，<code>chunk</code> 的顺序是 <b>shift → scale → gate</b>，两组都是，不是 scale 在前；其三，官方是「先对整条序列过 head，再 <code>index_select</code>」，而不是先 mask 再过 head——线性头逐行独立，两种写法结果完全相同。</li>
+              <li><b>挑出来的是「该模态的全部行」：</b><code>video_indices</code> / <code>audio_indices</code> 同时包含条件行和目标行，所以两个头的输出也含条件行；<b>采样器只更新目标行</b>，条件行原样保留。</li>
+              <li><b>精度：</b><code>time_embedder</code>、两个输入投影和两个输出头是 fp32，50 层 block 是 bf16。<code>SiLU</code> 在 fp32 上算完才降精度——按官方注释，若先降精度再激活，50 层的调制量会在每一步被同方向带偏，误差沿去噪轨迹相干累积。</li>
+              <li><b>AdaLN 出现的 3 处：</b>④ 里每个 block 两次（注意力支路、FFN 支路），⑤ 末段一次。前两处按 (噪声档位, 模态) 查表，末段只按噪声档位。</li>
+            </ul>
+          </div>
+        </details>
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>这张表的计算量与序列长度<b>无关</b>：它只按 (噪声档位 × 模态) 的组合数算，一组 6 × 5376。所以 <b data-num="S">—</b> 行和一行的调制成本几乎一样——<b>这是单流模型能把三种模态塞进一条序列、又不额外付出代价的关键</b>。</span>
+        </div>
+      </div>
+    </details>
+    <details class="card">
+      <summary>
+        <span class="idx">07</span>
         <h3>H3-Omni-Transformer：50 层单流<em>注意力与 FFN 都不含模态专属结构</em></h3>
         <span class="tag core">33B dense</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1835,11 +1695,9 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 07 输出头 + 采样 -->
     <details class="card">
       <summary>
-        <span class="idx">07</span>
+        <span class="idx">08</span>
         <h3>输出头与流匹配采样<em>guidance 已蒸馏，每步只跑一次 forward</em></h3>
         <span class="tag core">采样</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1913,7 +1771,7 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
               <path class="eg base" d="M660,596 V606 H850 V612" marker-end="url(#ar)"/>
 
               <rect class="nd video" x="180" y="616" width="340" height="56" rx="9"/>
-              <text class="nt" x="350" y="640" text-anchor="middle">取视频目标行（index_select）</text>
+              <text class="nt" x="350" y="640" text-anchor="middle">取全部视频行（index_select）</text>
               <text class="ns" x="350" y="660" text-anchor="middle">(n_v, 96) fp32 → video_pred</text>
               <rect class="nd audio" x="680" y="616" width="340" height="56" rx="9"/>
               <text class="nt" x="850" y="640" text-anchor="middle">取全部音频行</text>
@@ -1936,7 +1794,7 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
             <div class="lab">速度场</div>
             <code class="sh video" data-shape="velV">—</code>
             <code class="sh audio" data-shape="velA">—</code>
-            <div class="hint">两个头都对全序列算，再 index_select 出各自的行</div>
+            <div class="hint">两个头都对全序列算，再 index_select 出各自的行（含条件行；采样器只更新目标行）</div>
           </div>
         </div>
         <div class="shapeflow">
@@ -1958,11 +1816,9 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 08 解码 -->
     <details class="card">
       <summary>
-        <span class="idx">08</span>
+        <span class="idx">09</span>
         <h3>双 VAE 解码与封装<em>latent → 像素 / 波形 → mp4</em></h3>
         <span class="tag core">输出</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1995,11 +1851,9 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         <div class="callout green"><span class="ic">↦</span><span>封装：<b data-shape="mp4">—</b>。H3 不产出「静音视频 + 后配音轨」两段，而是同一个 Transformer 同时预测 video / audio latent，同步性来自共享的注意力与共享的 RoPE 时钟。</span></div>
       </div>
     </details>
-
-    <!-- 09 2K -->
     <details class="card">
       <summary>
-        <span class="idx">09</span>
+        <span class="idx">10</span>
         <h3>H3-Regenerate-2K：把 768p 结果喂回同一个模型<em>in-context 重生成，非独立超分</em></h3>
         <span class="tag closed">闭源</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -2025,11 +1879,9 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
-
-    <!-- 10 变体差异 -->
     <details class="card">
       <summary>
-        <span class="idx">10</span>
+        <span class="idx">11</span>
         <h3>三个变体的差异：只改「条件行长什么样」<em>block 权重完全相同（ref2va 用独立分区）</em></h3>
         <span class="tag core">对照</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -2055,7 +1907,159 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         <div class="callout violet"><span class="ic">i</span><span>三者用的是<b>同一套 block 权重</b>（ref2va 是同一仓库里的另一个 61.7 GB 分区）。也就是说：换变体不改网络结构，只改「往 packed 序列里塞哪些行、这些行带什么 tag / 时间步」。</span></div>
       </div>
     </details>
+    <div class="sec" id="appendix">附录 · 查表与算例</div>
+    <details class="card" open id="shapeTable">
+      <summary>
+        <span class="idx">A1</span>
+        <h3>端到端 Shape 速览（组件级附录）<em>按左侧参数实时计算；按「阶段」而不是按「层级」列</em></h3>
+        <span class="tag core">主线</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead>
+              <tr><th>#</th><th>阶段</th><th>张量</th><th>shape</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>1</td><td class="k">用户输入</td><td>文本 / 图片 / 视频 / 音频</td><td class="s" data-shape="raw">—</td><td>长度不定；参考文件 ≤ 12 个</td></tr>
+              <tr><td>2</td><td class="k">Context-IR</td><td>结构化 IR 文本</td><td class="s">字符串（≈ N<sub>t</sub> token）</td><td>闭源；把多模态上下文序列化成 H3 可读形式</td></tr>
+              <tr><td>3</td><td class="k">Tokenizer</td><td>input_ids</td><td class="s" data-shape="txtIds">—</td><td>Qwen2TokenizerFast + H3 特制 token（<code>&lt;d&gt;</code> 等）</td></tr>
+              <tr><td>4</td><td class="k">H3-Encoder（Qwen3-VL-32B, 第 50 层）</td><td>prompt_embeds</td><td class="s" data-shape="txtEmb">—</td><td>取 hidden_states[50]，不是最后一层</td></tr>
+              <tr><td>5</td><td class="k">目标视频画布</td><td>RGB 像素</td><td class="s" data-shape="vPix">—</td><td>短边 768、面积上限 768×1344、两轴取 32 倍数</td></tr>
+              <tr><td>6</td><td class="k">VisualVAE encode</td><td>视频 latent</td><td class="s" data-shape="vLat">—</td><td>空间 16×、时间 4×、24 通道</td></tr>
+              <tr><td>7</td><td class="k">patchify 1×2×2</td><td>视频行</td><td class="s" data-shape="vRows">—</td><td>24×1×2×2 = 96 维/行</td></tr>
+              <tr><td>8</td><td class="k">AudioVAE encode</td><td>音频 latent → 行</td><td class="s" data-shape="aRows">—</td><td>32 kHz、40 latent/s、32 通道、channel-major</td></tr>
+              <tr><td>9</td><td class="k">打包 packed</td><td>单条序列</td><td class="s" data-shape="packed">—</td><td>[text | 条件 | 目标音频 | 目标视频]</td></tr>
+              <tr><td>10</td><td class="k">DiT 单层</td><td>Q / K / V</td><td class="s" data-shape="qkv">—</td><td>56×128 = 7168 &gt; hidden 5376</td></tr>
+              <tr><td>11</td><td class="k">DiT 单层</td><td>attention scores</td><td class="s" data-shape="scores">—</td><td>必须 flash / 融合，物化不可能</td></tr>
+              <tr><td>12</td><td class="k">输出头</td><td>速度场（video / audio）</td><td class="s" data-shape="vel">—</td><td>只对生成行取值</td></tr>
+              <tr><td>13</td><td class="k">采样结束</td><td>latents</td><td class="s" data-shape="latOut">—</td><td>Euler：<span data-num="evals">—</span> 次 forward（video shift 12 / audio shift 3）</td></tr>
+              <tr><td>14</td><td class="k">双 VAE 解码</td><td>像素 + 波形</td><td class="s" data-shape="decoded">—</td><td>ViT 解码器 + DAC 系音频解码器</td></tr>
+              <tr><td>15</td><td class="k">封装</td><td>mp4</td><td class="s" data-shape="mp4">—</td><td>24 fps H.264 + AAC 32 kHz stereo</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">!</span><span>表中 <span data-num="S">—</span> 个 token 是<b>一条</b>序列；H3 不做 padding，也不做 per-modality 分块——一次请求 = 一个 attention document，batch 轴只是复制。</span></div>
+      </div>
+    </details>
+    <details class="card" open id="change">
+      <summary>
+        <span class="idx">A2</span>
+        <h3>输入改了，Shape 怎么变<em>三个数决定整条序列</em></h3>
+        <span class="tag core">速查</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="callout green"><span class="ic">Σ</span><span>不论哪种输入，序列长度只有三个来源：<b>文本 token 数</b> + <b>条件行</b> + <b>目标视频行与目标音频行</b>。其中视频行 = latent 帧数 × (H/32) × (W/32)，音频行 = 2 × 40 × 秒数。</span></div>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>你改的</th><th>中间量怎么变</th><th>对 Shape 的影响</th></tr></thead>
+            <tbody>
+              <tr><td class="k">时长 5 s → 15 s</td><td>帧数向上取到 <span class="mono">17n+5</span>，latent 帧 = <span class="mono">5n+2</span></td><td>视频行 = latent 帧 × 每帧行数。5 s → 124 帧 → 37 帧 → 37296 行；14.4 s → 345 帧 → 102 帧 → 102816 行</td></tr>
+              <tr><td class="k">画幅 16:9 → 1:1</td><td>短边仍 768，受面积上限与 32 倍数约束</td><td>每帧行数 (H/32)×(W/32)：1344×768 → 24×42 = 1008；768×768 → 24×24 = 576（少 43%）</td></tr>
+              <tr><td class="k">短边 768 → 512</td><td>画布整体缩小</td><td>16:9 下每帧行数 1008 → 448；latent 帧数不变</td></tr>
+              <tr><td class="k">文本 2048 → 8192</td><td>线性</td><td>序列长度直接 +6144，其他行不变</td></tr>
+              <tr><td class="k">加 1 张关键帧</td><td>多 1 个 latent 帧的条件行</td><td>+1008 行（tag = 0，t = 0.999，每步不更新）</td></tr>
+              <tr><td class="k">加 1 段 5 s 参考视频</td><td>37 个 latent 帧 + 音轨</td><td>+37296 行视频条件；带音轨再加 +414 行音频条件</td></tr>
+              <tr><td class="k">σ 网格 50 → 20</td><td>只改调度，不改数据</td><td>行数与 shape 全不变；forward 49 → 19，算力同比下降</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">!</span><span>最重要的一条：<b>改分辨率只影响「每帧行数」，改时长只影响「latent 帧数」，改文本只影响「文本行」</b>——三者相乘 / 相加就得到序列长度 S，不需要重新理解网络。</span></div>
+      </div>
+    </details>
+    <details class="card" open id="calc">
+      <summary>
+        <span class="idx">A3</span>
+        <h3>计算流程：每一步到底在算什么<em>公式级走查 + 一个带具体数字的 Euler 例子</em></h3>
+        <span class="tag core">原理</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="callout violet"><span class="ic">!</span><span><b>先破一个误解：</b>H3 不是把输入图片「变形 / 插帧」成视频。视频是从<b>纯高斯噪声</b>出发、在压缩的 latent 空间里一步步积分出来的；图片、文本、参考音视频只是<b>条件行</b>，它们参与每一步的注意力，改变的是「往哪个方向去噪」。</span></div>
 
+        <h4>① 三路数据 → 行：这里是「压缩」和「投影」，不是「理解」<em>形状见 00 表</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数据</th><th>进来时</th><th>中间做的运算</th><th>交给 Transformer 时</th></tr></thead>
+            <tbody>
+              <tr><td class="k">文本</td><td class="s">UTF-8 字符串</td><td>tokenizer → ids；Embedding 查表 E[ids] → 5120 维浮点；Qwen3-VL-32B 因果自注意力 + MLP 前向，取<b>第 50 层</b>；Linear 5120→5376；2 层 refiner（self-attn + SwiGLU）</td><td class="s">(n_t, 5376)</td></tr>
+              <tr><td class="k">图片 / 关键帧</td><td class="s">uint8 (H,W,3)</td><td>/255 + ImageNet 归一化 → 3D 因果卷积（空间 16×、时间 4×）→ 后验采样 → 24 通道 latent → 逐通道 (z−μ)/σ → patchify 重排 → Linear 96→5376</td><td class="s">(n_v, 5376)</td></tr>
+              <tr><td class="k">音频</td><td class="s">int16 立体声</td><td>重采样到 32 kHz → DAC 卷积编码（hop 800）→ 32 通道 × 40 Hz → 标准化 → channel-major 展平 → Linear 32→5376</td><td class="s">(n_a, 5376)</td></tr>
+              <tr><td class="k">时间步</td><td class="s">标量 t ∈ [0,1]</td><td>256 维 sin/cos 特征 → MLP(5376) → 2688 维；每层再投影成 96768 个调制量</td><td class="s">t_emb (·, 2688)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout"><span class="ic">↳</span><span>一个直觉锚点：<b>每个视频行 ≈ 32×32 像素 × 4 帧</b>（VAE 空间 16×、再 patch 2×；时间 4×）。所以几万行就够覆盖 243 帧的画面——模型从不逐像素、也不逐帧计算。</span></div>
+
+        <h4>② 时间步怎么影响每一层：AdaLN 是唯一入口</h4>
+        <div class="eq">t ∈ [0,1]（t = 1 干净） → 256 维 sin/cos → MLP(5376) → <b>t_emb [2688]</b>
+每层：W_adaln : 2688 → 6 × 5376 × 3 = <b>96768</b>
+      按 (timestep_index, modality_tag) 取一行 → scale / shift / gate 各两组
+
+h = RMSNorm(x) ⊙ (1 + scale) + shift        <i>逐行调制，不是逐层常数</i>
+x ← x + gate_msa ⊙ Attn(h)                  <i>FFN 同理，只是换另一组 scale/shift/gate</i></div>
+
+        <h4>③ 50 层里每层做什么<em>形状从头到尾是 (1, L, 5376)，变的只是数值</em></h4>
+        <div class="eq">Q, K, V = x · W_qkv          5376 → 7168（56 头 × 128）
+QK-RMSNorm(128)            每头独立归一化
+MM-RoPE                    旋转前 96 维 = 2 × 3 轴 × 16 频率
+S = Q · Kᵀ / √128 → softmax → ·V → 拼回 7168 → W_o → 5376
+FFN: h = silu(x·W_g) ⊙ (x·W_u)   各 14336 → W_d → 5376</div>
+
+        <h4>④ 采样：噪声如何一步步变成内容<em>生成真正发生在这里</em></h4>
+        <div class="eq">前向加噪   x_t = t·x₀ + (1 − t)·ε            t = 1 干净，t = 0 纯噪声
+网络输出   v  = <b>数据方向的速度</b>（既不是噪声 ε，也不是干净样本 x₀）
+干净估计   x̂₀ = x_t + σ·v                    σ = 1 − t（是 <b>+</b>，与常见 flow-match 的 − 号相反）
+Euler 一步 r = σ_next / σ
+          x_next = r·x_t + (1 − r)·x̂₀
+σ 网格    linspace(1, 0, N) → σ' = s·σ / (1 + (s − 1)·σ)
+          s = 12（视频）/ 3（音频）；N 个点 → N−1 次 forward，最后 σ_next = 0 直接取 x̂₀</div>
+
+        <div class="sigwrap">
+          <div class="sigchart">
+            <svg id="sigChart" viewBox="0 0 620 210" role="img" aria-label="σ 噪声水平随采样步下降的曲线"></svg>
+          </div>
+          <div class="tbody-wrap">
+            <table class="tbl">
+              <thead><tr><th>#</th><th>噪声</th><th>干净度</th><th>混合比</th></tr></thead>
+              <tbody id="sigRows"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="hintline" id="sigNote">—</div>
+
+        <h4>⑤ 把公式代进数字：一个 Euler 步长什么样<em>示意值，用来看数量级</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>量</th><th>取值</th><th>怎么来的</th></tr></thead>
+            <tbody>
+              <tr><td class="k">当前样本 x_t</td><td class="s">1.20</td><td>上一步的输出（示意）</td></tr>
+              <tr><td class="k">σ → σ_next</td><td class="s">0.80 → 0.60</td><td>调度表里相邻的两点</td></tr>
+              <tr><td class="k">网络输出 v</td><td class="s">−0.50</td><td>50 层 Transformer 的预测</td></tr>
+              <tr><td class="k">干净估计 x̂₀</td><td class="s">0.80</td><td>1.20 + 0.80 × (−0.50)</td></tr>
+              <tr><td class="k">混合比 r</td><td class="s">0.75</td><td>0.60 / 0.80</td></tr>
+              <tr><td class="k">下一步 x_next</td><td class="s">1.10</td><td>0.75 × 1.20 + 0.25 × 0.80</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="hintline">真实张量里这一步是整块 latent 同时做的：视频 (1, 24, 72, 48, 84)、音频 (2, 32, 405)，条件行不参与更新。</div>
+
+        <h4>⑥ 解码：latent 回到像素与波形</h4>
+        <div class="eq">VisualVAE decoder（ViT 结构）   (24, T', H/16, W/16) → (3, F, H, W)，tile 256 / overlap 64
+AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
+封装                             24 fps H.264 + AAC stereo</div>
+
+        <h4>四个最容易卡住的地方</h4>
+        <ul class="mis">
+          <li><span class="x">✕</span><span>「输入图片被逐帧变形 / 插帧成视频」 → <span class="ok">✓</span> 图片只进条件行；画面从噪声生成，连关键帧也是被模型「重画」出来的，所以会有轻微细节漂移。</span></li>
+          <li><span class="x">✕</span><span>「模型逐帧生成 243 帧」 → <span class="ok">✓</span> 一次生成整段 latent（72 个 latent 帧），时间维在 4× 压缩后的空间里一并预测。</span></li>
+          <li><span class="x">✕</span><span>「文本通过 cross-attention 喂进去」 → <span class="ok">✓</span> 文本就在同一条 packed 序列里，靠 self-attention 被所有媒体行「看到」，这是单流架构的关键。</span></li>
+          <li><span class="x">✕</span><span>「50 步 = 50 次前向，且要正负样本各跑一次」 → <span class="ok">✓</span> 50 个 σ 点 = 49 次前向；guidance 已蒸馏，无 CFG、无负样本。</span></li>
+        </ul>
+      </div>
+    </details>
     <div class="foot">
       <b>口径与来源。</b>结构参数取自 <span class="mono">MiniMaxAI/MiniMax-H3</span> 的 <span class="mono">transformer/config.json</span>（hidden 5376、50 层、56×128、FFN 14336、patch 1×2×2、text 5120、adaln_out 96768、final_adaln_out 10752、video latent 24 / audio latent 32）与模型卡；
       画布解析、<span class="mono">17n+5</span> 帧对齐、<span class="mono">5n+2</span> latent 帧、40 latent/s、打包顺序、逐行时间步、t=0.999 锚点等行为取自官方 Diffusers 的 <span class="mono">MiniMaxH3Transformer3DModel</span> 与 <span class="mono">MiniMaxH3ModularPipeline</span> 实现。
