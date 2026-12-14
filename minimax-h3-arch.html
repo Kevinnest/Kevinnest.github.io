@@ -131,6 +131,7 @@
   .tag.audio{background:var(--green-t);color:#0a6f55;border:1px solid var(--green-b)}
   .tag.closed{background:var(--violet-t);color:#5233bd;border:1px solid var(--violet-b)}
   .tag.core{background:#eef2f8;color:#3d4d61;border:1px solid #dfe6f0}
+  .tag.new{background:#e8f8f2;color:#0a6f55;border:1px solid #bfe8db}
 
   .shapeflow{
     display:grid;grid-template-columns:minmax(0,1fr) 152px minmax(0,1fr);
@@ -584,6 +585,21 @@
         <span class="fact">33B dense（13B 在 AdaLN）</span>
       </div>
     </section>
+
+    <section class="panel" style="padding:13px 16px" id="whatsnew">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <span class="tag new">v2 待审核</span>
+        <b style="font-size:13.5px">本版新增 8 节，都放在「第二遍」里对应组件的后面，并带有「本版新增」标记</b>
+      </div>
+      <div class="notes" style="font-size:12.3px">
+        <div>去噪循环：<b>一轮循环的四个步骤与形状</b>、<b>50 个 σ 点如何分成 49 次 forward</b>、<b>每一步各类行的时间步</b></div>
+        <div>编码端：<b>patchify 详解</b>、<b>音频编码的五级下采样</b></div>
+        <div>解码端：<b>视频解码</b>（ViT 解码器、分块、17n+5 与 5n+2 的对应）、<b>音频解码</b>（七级上采样）、<b>音画对齐与封装成 mp4</b></div>
+        <div>附录新增 <b>A4 超参数与推导量速查</b></div>
+        <div>同时修正了原页面的三处表述：循环示意图里 x_video 和 audio_x 的形状、台账里「Euler 更新 latent」一行的说明、L4 标题里「+ 解码」的写法</div>
+      </div>
+    </section>
+
     <section class="panel" style="padding:15px 16px">
       <h2 style="margin-bottom:11px">先认识 6 个词，后面就都能看懂</h2>
       <div class="gloss">
@@ -924,7 +940,7 @@
     <details class="card lvl" id="lv-l4" data-level="l4">
       <summary>
         <span class="lvb">L4</span>
-        <h3>49 次循环 + 解码：视频真正被生成的地方<em>形状原地不动，只把噪声一步步挪成内容</em></h3>
+        <h3>49 次循环，然后解码：视频真正被生成的地方<em>形状原地不动，只把噪声一步步挪成内容</em></h3>
         <span class="tag core">采样</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
       </summary>
@@ -1101,7 +1117,7 @@
       </div>
     </section>
     </div>
-    <div class="sec" id="deep">第二遍 · 逐个组件深挖（按数据流顺序，06 是条件调制表）</div>
+    <div class="sec" id="deep">第二遍 · 逐个组件深挖（按数据流顺序；标「本版新增」的是 v2 新增的 8 节）</div>
     <details class="card" open>
       <summary>
         <span class="idx">图</span>
@@ -1252,6 +1268,7 @@
         </div>
       </div>
     </details>
+
     <details class="card">
       <summary>
         <span class="idx">01</span>
@@ -1282,6 +1299,7 @@
         </ul>
       </div>
     </details>
+
     <details class="card">
       <summary>
         <span class="idx">02</span>
@@ -1323,6 +1341,7 @@
         </ul>
       </div>
     </details>
+
     <details class="card">
       <summary>
         <span class="idx">03</span>
@@ -1365,9 +1384,46 @@
         </ul>
       </div>
     </details>
-    <details class="card">
+
+    <details class="card" open>
       <summary>
         <span class="idx">04</span>
+        <h3>patchify 详解：96 个数是怎么排出来的<em>(1, 24, 72, 48, 84) → (72576, 96)，只重排，不计算</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="strip tight">
+          <div class="box"><div class="bt">输入 · VisualVAE 的 latent</div><div class="bv" data-shape="vLat">—</div><div class="bn">批次 1 · 24 通道 · 72 × 48 × 84</div></div>
+          <div class="arr">→</div>
+          <div class="box cool"><div class="bt">按 (1, 2, 2) 切块</div><div class="bv">72 × 24 × 42</div><div class="bn">时间不切，高和宽各除以 2</div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">输出 · 每块一行</div><div class="bv" data-shape="vRows">—</div><div class="bn">每行 24 × 1 × 2 × 2 = 96 个数</div></div>
+        </div>
+        <div class="derive">
+          <div class="dt">三步算出形状</div>
+          <div class="drow"><span class="dl">块数</span><span class="dv"><b>72 ÷ 1 × 48 ÷ 2 × 84 ÷ 2 = 72 × 24 × 42 = <span data-num="Nv">—</span></b></span></div>
+          <div class="drow"><span class="dl">每块</span><span class="dv"><b>24 通道 × 1 × 2 × 2 = 96</b></span></div>
+          <div class="drow"><span class="dl">校验</span><span class="dv"><b><span data-num="Nv">—</span> × 96 = 6967296 = 24 × 72 × 48 × 84</b></span></div>
+          <div class="dnote">数值一个不增、一个不减：patchify 只是换了一种排法，没有做任何乘加。</div>
+        </div>
+        <h4>官方实现的写法<em>三行：拆维度、挪轴、拉平</em></h4>
+        <pre class="pcode"><code><span class="c"># 输入 (1, 24, 72, 48, 84)</span>
+x = x.reshape(1, 24, 72, 1, 24, 2, 42, 2)   <span class="c"># 每个维度拆成「块数」和「块内位置」</span>
+x = x.permute(0, 2, 4, 6, 1, 3, 5, 7)       <span class="c"># → (1, 72, 24, 42, 24, 1, 2, 2)，把块内位置挪到最后</span>
+x = x.reshape(-1, 96)                       <span class="c"># → (<span class="live" data-num="Nv">—</span>, 96)</span></code></pre>
+        <ul class="notes">
+          <li><b>行的顺序</b>：先按时间，再按从上到下，最后按从左到右。同一个 latent 帧内的 24 × 42 行逐行排完，才进入下一帧。</li>
+          <li><b>一行内部的顺序</b>：先排 24 个通道，再排块内的 2 × 2 个位置。</li>
+          <li><b>换算成像素</b>：一个 latent 格子对应 16 × 16 像素，所以一行代表 32 × 32 像素、大约 4 帧画面。</li>
+          <li><b>后面还有一步</b>：<span data-shape="vRows">—</span> 要经过 <code>proj_in</code> 线性层升到 <span data-shape="vRowsFull">—</span>，才进入 Transformer。这一步不属于 patchify。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="card">
+      <summary>
+        <span class="idx">05</span>
         <h3>音频通路：AudioVAE<em>32 kHz → 40 latent/s，左右声道各自独立编码</em></h3>
         <span class="tag audio">audio</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1406,9 +1462,55 @@
         </ul>
       </div>
     </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">06</span>
+        <h3>音频编码细算：324000 个采样点怎么变成 405 步<em>时间上 800 倍下采样，波形直接进网络</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <div class="strip tight">
+          <div class="box"><div class="bt">输入 · 波形</div><div class="bv" data-shape="aWave">—</div><div class="bn">左、右两个声道，采样率 32 kHz</div></div>
+          <div class="arr">→</div>
+          <div class="box cool"><div class="bt">AudioVAE 编码</div><div class="bv">时间 ÷ 800</div><div class="bn">每 800 个采样点（25 毫秒）压成 1 步</div></div>
+          <div class="arr">→</div>
+          <div class="box"><div class="bt">输出 · 音频 latent</div><div class="bv" data-shape="aLat">—</div><div class="bn">32 个通道 × 405 步</div></div>
+        </div>
+        <div class="derive">
+          <div class="dt">三个数的关系（默认算例）</div>
+          <div class="drow"><span class="dl">时长</span><span class="dv"><b><span data-num="frames">—</span> 帧 ÷ 24 fps = 10.125 秒</b></span></div>
+          <div class="drow"><span class="dl">采样点</span><span class="dv"><b>10.125 × 32000 = 324000</b></span></div>
+          <div class="drow"><span class="dl">latent 步</span><span class="dv"><b>324000 ÷ 800 = 405，也就是 10.125 × 40</b></span></div>
+          <div class="dnote">800 这个数来自 <code>32000 ÷ 40</code>：采样率除以每秒的 latent 步数。</div>
+        </div>
+        <h4>编码器内部：五级带步长的卷积<em>audio_vae/config.json 里的 encoder_rates</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>级别</th><th>步长</th><th>时间长度</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>输入</td><td>—</td><td class="s">324000</td><td>波形直接输入，不经过梅尔频谱，也没有单独的声码器</td></tr>
+              <tr><td>第 1 级</td><td class="s">2</td><td class="s">162000</td><td>五级都是带步长的一维卷积，激活函数为 Snake</td></tr>
+              <tr><td>第 2 级</td><td class="s">4</td><td class="s">40500</td><td>通道宽度从 64 开始逐级增加</td></tr>
+              <tr><td>第 3 级</td><td class="s">4</td><td class="s">10125</td><td>五级之后主干宽度为 2048</td></tr>
+              <tr><td>第 4 级</td><td class="s">5</td><td class="s">2025</td><td>步长乘积 2 × 4 × 4 × 5 × 5 = 800</td></tr>
+              <tr><td>第 5 级</td><td class="s">5</td><td class="s">405</td><td>得到每一步 2048 维的特征</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>卷积之后还有三步</b>：一个带因果注意力的投影层把 2048 维特征变成 32 个 latent 通道；两个投影头分别给出均值和对数方差；最后 32 个通道各自减均值、除标准差（两组数各 32 个，存在配置里）。</li>
+          <li><b>最前面的 2 是声道</b>：这个自编码器只处理单声道，左、右两个声道分别独立编码，作为 batch 维度的两项，共用同一套权重。</li>
+          <li><b>之后排成行</b>：<span data-shape="aLat">—</span> 排成 2 × 405 = <span data-num="Na">—</span> 行，每行是某个声道、某一步上的 32 维向量，再经 <code>audio_proj_in</code> 升到 <span data-shape="aRowsFull">—</span>。</li>
+          <li><b>解码是逆过程</b>：BigVGAN 结构按 5、5、2、2、2、2、2 七级上采样，乘积同样是 800，直接还原成波形。</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="card">
       <summary>
-        <span class="idx">05</span>
+        <span class="idx">07</span>
         <h3>打包：三种模态 scatter 进同一条序列<em>index_copy + 三张结构张量</em></h3>
         <span class="tag core">主干</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1467,9 +1569,10 @@
         </ul>
       </div>
     </details>
+
     <details class="card" open>
       <summary>
-        <span class="idx">06</span>
+        <span class="idx">08</span>
         <h3>条件调制表：6 个向量怎么来、怎么用<em>「这行是什么模态、此刻多吵」全靠它</em></h3>
         <span class="tag core">核心</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1508,7 +1611,7 @@
         <div class="derive">
           <div class="drow"><span class="dl">产出</span><span class="dv"><b>adaln_all = adaln_proj.linear(SiLU(timestep_emb))&#160;&#160;# [num_unique_t × 3, 6 × 5376]</b></span></div>
           <div class="drow"><span class="dl">查表</span><span class="dv"><b>mod[row] = adaln_all[timestep_index[row] * 3 + tag[row]]&#160;&#160;# 6 × 5376</b></span></div>
-          <div class="dnote"><code class="mono">num_unique_t</code> 是这一轮 forward 里出现过的不同噪声档位数：目标行共用同一个 t，条件视频行锁在 t = 0.999，参考音频行恒为 1.0——通常只有个位数，远小于 <b data-num="S">—</b>。</div>
+          <div class="dnote"><code class="mono">num_unique_t</code> 是这一轮 forward 里出现过的不同噪声档位数：目标行共用同一个 t，条件视频行锁在 t = 0.999，参考音频行恒为 1.0——每一步最多 4 个，远小于 <b data-num="S">—</b>。</div>
         </div>
         <div class="big-num">
           <div><div class="bt">每层调制参数</div><div class="bv">2688 × 96768</div><div class="bn">≈ 260 M / 层</div></div>
@@ -1574,9 +1677,50 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
         </div>
       </div>
     </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">09</span>
+        <h3>每一步的时间步：最多 4 个不同的值<em>哪些行用哪个时间步，以及它们怎么查调制表</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">去噪循环的每一步，序列里的每一行都带着一个时间步进入 forward。时间步 t = 1 − σ，视频行和音频行的时间步来自两条不同的调度曲线。一步里出现的不同时间步最多只有 4 个：</p>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>时间步</th><th>哪些行在用</th><th>怎么来的</th></tr></thead>
+            <tbody>
+              <tr><td class="s">t<sub>v</sub></td><td>目标视频行、文本行</td><td>视频调度，随每一步变化</td></tr>
+              <tr><td class="s">t<sub>a</sub></td><td>目标音频行</td><td>音频调度，随每一步变化</td></tr>
+              <tr><td class="s">0.999</td><td>关键帧、参考图片、参考视频的行</td><td>取 t<sub>v</sub> 和 0.999 中较大的一个，全程等于 0.999</td></tr>
+              <tr><td class="s">1.0</td><td>参考音频的行</td><td>固定为 1.0，即完全干净</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>实际出现几个，取决于任务类型</h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>任务</th><th>出现的时间步</th><th>个数</th></tr></thead>
+            <tbody>
+              <tr><td class="k">纯文本生成（T2VA）</td><td>t<sub>v</sub>、t<sub>a</sub></td><td>2</td></tr>
+              <tr><td class="k">带首帧或尾帧（FL2VA）</td><td>t<sub>v</sub>、t<sub>a</sub>、0.999</td><td>3</td></tr>
+              <tr><td class="k">带参考音频的多参考（Ref2VA）</td><td>t<sub>v</sub>、t<sub>a</sub>、0.999、1.0</td><td>4</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>第 1 步是特例</b>：两条调度都从 σ = 1 出发，t<sub>v</sub> 和 t<sub>a</sub> 都等于 0，两者合并成一个值，所以第 1 步比上表少一个。</li>
+          <li><b>对调制表的影响</b>：每层的调制表按「时间步 × 模态」计算，4 个时间步乘以 3 种模态共 12 行。其中真正被查到的只有 5 种组合：t<sub>v</sub> 配视频、t<sub>v</sub> 配文本、t<sub>a</sub> 配音频、0.999 配视频、1.0 配音频。</li>
+          <li><b>画面条件行为什么用 0.999</b>：官方注释说明，模型训练时关键帧这类锚点被加了很轻的噪声，推理时如果按完全干净的 1.0 处理，就偏离了训练时的分布。</li>
+          <li><b>数值示例</b>：以 50 个网格点的第 25 步为例，这四个值约为 0.074、0.242、0.999、1.0。以上取值在 diffusers 和 ComfyUI 两个实现里核对过，数值一致。</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="card">
       <summary>
-        <span class="idx">07</span>
+        <span class="idx">10</span>
         <h3>H3-Omni-Transformer：50 层单流<em>注意力与 FFN 都不含模态专属结构</em></h3>
         <span class="tag core">33B dense</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1695,9 +1839,10 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
         </ul>
       </div>
     </details>
+
     <details class="card">
       <summary>
-        <span class="idx">08</span>
+        <span class="idx">11</span>
         <h3>输出头与流匹配采样<em>guidance 已蒸馏，每步只跑一次 forward</em></h3>
         <span class="tag core">采样</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1708,10 +1853,10 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
             <svg viewBox="0 0 1230 706" role="img" aria-label="MiniMax-H3 单个 denoise step 的数据流：文本、索引与时间在请求级预计算，每步只换视频与音频的噪声行">
               <rect class="nd video" x="40" y="36" width="200" height="48" rx="9"/>
               <text class="nt" x="140" y="58" text-anchor="middle">x_video</text>
-              <text class="ns" x="140" y="76" text-anchor="middle">(1, S, C_v) fp32</text>
+              <text class="ns" x="140" y="76" text-anchor="middle">(1, n_v, 96) fp32</text>
               <rect class="nd audio" x="280" y="36" width="200" height="48" rx="9"/>
               <text class="nt" x="380" y="58" text-anchor="middle">audio_x</text>
-              <text class="ns" x="380" y="76" text-anchor="middle">(n_a, C_a) fp32</text>
+              <text class="ns" x="380" y="76" text-anchor="middle">(1, n_a, 32) fp32</text>
               <rect class="nd text" x="520" y="36" width="200" height="48" rx="9"/>
               <text class="nt" x="620" y="58" text-anchor="middle">refined_text</text>
               <text class="ns" x="620" y="76" text-anchor="middle">(n_t, d) bf16</text>
@@ -1816,9 +1961,98 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
         </ul>
       </div>
     </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">12</span>
+        <h3>一轮去噪循环：四个步骤与各量的形状<em>一次 forward，两次 Euler 更新，只写回生成行</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <h4 style="margin-top:0">每一轮做四件事</h4>
+        <ol class="notes">
+          <li><b>取出本步的时间步</b>：循环开始前每一步各类行的时间步已经算好（见上一节的 4 个值），每行记下自己对应第几个。</li>
+          <li><b>做一次 forward</b>：视频行、音频行和文本一起送进 Transformer，输出两份速度。视频速度的形状是 <span data-shape="velV">—</span>，音频速度的形状是 <span data-shape="velA">—</span>。</li>
+          <li><b>两个调度器各走一步</b>：视频和音频分别用自己的 σ 网格更新，公式相同。</li>
+          <li><b>只写回生成行</b>：更新结果只覆盖目标视频行和目标音频行，关键帧和参考音频这些条件行不被写入。</li>
+        </ol>
+        <div class="derive">
+          <div class="dt">一步 Euler 更新（视频、音频各做一次）</div>
+          <div class="drow"><span class="dl">干净估计</span><span class="dv"><b>x̂₀ = x_t + σ · v</b></span></div>
+          <div class="drow"><span class="dl">混合比</span><span class="dv"><b>r = σ_next ÷ σ</b></span></div>
+          <div class="drow"><span class="dl">下一步</span><span class="dv"><b>x_next = r · x_t + (1 − r) · x̂₀</b></span></div>
+          <div class="dnote">x_next 相当于从当前样本朝干净估计移动了 (1 − r) 的比例。计算在 float32 下进行，算完再转回原精度。</div>
+        </div>
+        <h4>参与运算的各个量形状相同</h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>量</th><th>形状</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td class="s">x_t</td><td class="s">(n, 96)</td><td>当前带噪声的视频 latent 行</td></tr>
+              <tr><td class="s">v</td><td class="s">(n, 96)</td><td>网络输出的速度，与 x_t 逐元素对应</td></tr>
+              <tr><td class="s">σ</td><td>标量</td><td>所有视频行共用一个值</td></tr>
+              <tr><td class="s">x̂₀</td><td class="s">(n, 96)</td><td>x_t 的每个元素加上 σ 乘以 v 的对应元素</td></tr>
+              <tr><td class="s">x_next</td><td class="s">(n, 96)</td><td>r 也是标量，形状不变</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>n 是什么</b>：这一步要更新的生成行数。纯文本生成时没有条件行，n 就是 <span data-num="Nv">—</span>。</li>
+          <li><b>x_t 是行形式的 latent</b>：每行 96 个数，也就是 patchify 之后的样子，不是五维的 <span data-shape="vLat">—</span>。循环全程使用行形式，结束后才还原成五维。</li>
+          <li><b>有条件行时只加生成行</b>：输出头会对全部视频行给出速度，做加法时只取其中生成行的那一段，条件行保持不变。</li>
+          <li><b>数值示例（其中一个元素）</b>：当前样本 1.20，σ = 0.80，速度 −0.50，则干净估计为 1.20 + 0.80 × (−0.50) = 0.80；下一步 σ 为 0.60，r = 0.75，得到 0.75 × 1.20 + 0.25 × 0.80 = 1.10。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">13</span>
+        <h3>50 个 σ 点如何分成 49 次 forward<em>最后一个点不做 forward，解码也不在其中</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">σ 网格是 <code>linspace(1, 0, 50)</code>，共 50 个点，第一个是 σ = 1（纯噪声），最后一个是 σ = 0（干净样本）。每次 forward 把样本从当前点挪到下一个点，50 个点之间只有 49 段，所以是 49 次 forward。</p>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>网格点</th><th>视频 σ</th><th>音频 σ</th><th>做什么</th></tr></thead>
+            <tbody>
+              <tr><td>第 1 个</td><td class="s">1.000</td><td class="s">1.000</td><td>第 1 次 forward</td></tr>
+              <tr><td>…</td><td class="s">…</td><td class="s">…</td><td>每次 forward 挪一段</td></tr>
+              <tr><td>第 49 个</td><td class="s">0.200</td><td class="s">0.059</td><td>第 49 次 forward，同时预测出干净样本 x̂₀</td></tr>
+              <tr><td>第 50 个</td><td class="s">0</td><td class="s">0</td><td>不做 forward，直接取上一步的 x̂₀</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keep">
+          <span class="k">记住</span>
+          <span>最后一个点不需要 forward：σ = 0 时输入已经是干净样本，没有东西可去噪。第 49 次 forward 之后 r = 0 ÷ 0.2 = 0，结果就等于 x̂₀。<b>解码不在 50 个点里，也不算一次 forward</b>：它在 49 轮循环全部结束后才做，只做一次，不经过 Transformer。</span>
+        </div>
+        <h4>每一步实际走了多远<em>以 50 个网格点为例，视频 shift 12、音频 shift 3</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>步数</th><th>视频 σ</th><th>视频朝 x̂₀ 移动</th><th>音频 σ</th><th>音频朝 x̂₀ 移动</th></tr></thead>
+            <tbody>
+              <tr><td>第 1 步</td><td class="s">1.000 → 0.998</td><td>0.17%</td><td class="s">1.000 → 0.993</td><td>0.69%</td></tr>
+              <tr><td>第 25 步</td><td class="s">0.926 → 0.920</td><td>0.63%</td><td class="s">0.758 → 0.742</td><td>2.0%</td></tr>
+              <tr><td>第 48 步</td><td class="s">0.338 → 0.200</td><td>40.8%</td><td class="s">0.113 → 0.059</td><td>48.0%</td></tr>
+              <tr><td>第 49 步</td><td class="s">0.200 → 0</td><td>100%</td><td class="s">0.059 → 0</td><td>100%</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>前半段每步移动不到 1%</b>：视频比音频移动得更慢，这是两条调度曲线的 shift 不同造成的。</li>
+          <li><b>最后一次 forward 不在 σ 接近 0 的地方</b>：视频是在 σ = 0.2 处，音频是在约 0.059 处，之后一步直接跳到 0。</li>
+          <li><b>循环前后</b>：循环开始前生成行是纯噪声，关键帧行被加噪到 t = 0.999 并保持这个状态；49 轮结束后得到 σ = 0 的视频和音频 latent，再交给两个 VAE 解码。</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="card">
       <summary>
-        <span class="idx">09</span>
+        <span class="idx">14</span>
         <h3>双 VAE 解码与封装<em>latent → 像素 / 波形 → mp4</em></h3>
         <span class="tag core">输出</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1851,9 +2085,410 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
         <div class="callout green"><span class="ic">↦</span><span>封装：<b data-shape="mp4">—</b>。H3 不产出「静音视频 + 后配音轨」两段，而是同一个 Transformer 同时预测 video / audio latent，同步性来自共享的注意力与共享的 RoPE 时钟。</span></div>
       </div>
     </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">15</span>
+        <h3>视频解码详解：从行到像素<em>ViT 解码器、时间分块、空间分块，以及 17n+5 与 5n+2 的对应</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">去噪循环结束后得到的是行形式的 latent。解码分两条独立的路，视频这条路先还原成五维 latent，再交给 VisualVAE。下面的形状以默认算例为准。</p>
+        <h4 style="margin-top:0">阶段总表</h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>操作</th><th>形状</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td class="k">循环结束时的视频行</td><td class="s" data-shape="vRows">—</td><td>每行 96 个数</td></tr>
+              <tr><td>2</td><td class="k">撤销 patchify</td><td class="s" data-shape="vLat">—</td><td>patchify 的逆操作，见前面的 patchify 详解</td></tr>
+              <tr><td>3</td><td class="k">24 个通道各自反归一化</td><td>不变</td><td>乘标准差、加均值，两组数各 24 个</td></tr>
+              <tr><td>4</td><td class="k">post_quant_conv</td><td>不变</td><td>1 × 1 × 1 卷积，24 到 24 通道</td></tr>
+              <tr><td>5</td><td class="k">时间分块</td><td class="s">(1, 24, 7, 48, 84)</td><td>每块 5 个 latent 帧，多带 2 帧上下文；默认算例共 14 块</td></tr>
+              <tr><td>6</td><td class="k">空间分块</td><td class="s">(1, 24, 7, 16, 16)</td><td>每块 16 × 16 个 latent 格；默认画布共 4 × 7 = 28 块</td></tr>
+              <tr><td>7</td><td class="k">ViT 解码器</td><td class="s">(1, 3, 28, 256, 256)</td><td>每块每段单独运行</td></tr>
+              <tr><td>8</td><td class="k">空间拼接</td><td class="s">(1, 3, 28, 768, 1344)</td><td>重叠处线性混合，裁回画布尺寸</td></tr>
+              <tr><td>9</td><td class="k">时间拼接</td><td class="s" data-shape="pixOut">—</td><td>14 × 17 + 5 = <span data-num="frames">—</span> 帧</td></tr>
+              <tr><td>10</td><td class="k">像素反归一化</td><td>不变</td><td>按 ImageNet 的均值和标准差还原，截断到 0 到 1</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>第 7 步：ViT 解码器内部<em>没有卷积上采样，放大全靠最后一个线性层</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>子步</th><th>内容</th><th>形状</th></tr></thead>
+            <tbody>
+              <tr><td>a</td><td>每个 latent 体素作为一个 token，携带 24 个数</td><td class="s">(1, 7 × 16 × 16, 24) = (1, 1792, 24)</td></tr>
+              <tr><td>b</td><td>proj_in：24 → 2048</td><td class="s">(1, 1792, 2048)</td></tr>
+              <tr><td>c</td><td>追加 4 个可学习的 register token 和 1 个全零 token，位置都设为 0</td><td class="s">(1, 1797, 2048)</td></tr>
+              <tr><td>d</td><td>三维 RoPE：时间、高、宽三个坐标各归一化，只旋转每个头 64 维中的 48 维</td><td>不变</td></tr>
+              <tr><td>e</td><td>36 层 Transformer：全注意力，32 个头；每层是「归一化、注意力、残差」加「归一化、SwiGLU 前馈、残差」</td><td class="s">(1, 1797, 2048)</td></tr>
+              <tr><td>f</td><td>LayerNorm，然后 proj_out：2048 → 3072</td><td class="s">(1, 1797, 3072)</td></tr>
+              <tr><td>g</td><td>去掉 5 个特殊 token，每个 token 展开成 4 × 16 × 16 的像素块</td><td class="s">(1, 3, 28, 256, 256)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keep">
+          <span class="k">关键</span>
+          <span>3072 = 3 通道 × 4 帧 × 16 × 16 像素。也就是说，<b>一个 latent 体素被一个线性层直接预测成一块 4 × 16 × 16 的像素</b>。时间上的 4 倍、空间上的 16 倍放大都来自这个输出宽度；36 层注意力的作用是让各个体素互相参考，并不负责放大。</span>
+        </div>
+
+        <h4>第 5 步：每块为什么是 7 个 latent 帧<em>5 个本块的，加 2 个下一块作上下文</em></h4>
+        <ul class="notes">
+          <li><b>5 的来源</b>：编码时每 17 个像素帧得到 5 个 latent 帧，解码时按同样的分组倒推。</li>
+          <li><b>2 的来源</b>：代码里写成 <code>(−token_drop) mod 5 = 2</code>。多带 2 个 latent 帧，解码出的画面才能越过块边界，和下一块衔接。</li>
+          <li><b>28 帧怎么用</b>：7 个 latent 帧解出 7 × 4 = 28 帧，去掉最前面 3 帧补出来的，剩 25 帧。其中 17 帧属于本块，另有 5 帧和下一块的重叠部分做线性混合。</li>
+          <li><b>243 帧怎么凑出来</b>：14 块各输出 17 帧，共 238 帧；最后 2 个 latent 帧解出 8 帧、去掉 3 帧，补上最后 5 帧，合计 243 帧。</li>
+        </ul>
+
+        <h4>第 6 步：空间分块不是均分<em>固定大小的块叠放起来盖住画布</em></h4>
+        <figure class="fig">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 300" role="img" aria-label="空间分块：768 × 1344 的画布被 4 × 7 共 28 个 256 × 256 像素的块盖住，相邻块重叠 64 到 96 像素">
+              <text class="et" x="255" y="32" text-anchor="middle" fill="#b85f14">画布 768 × 1344 像素，即 48 × 84 个 latent 格</text>
+              <rect x="40" y="50" width="430.1" height="245.8" rx="6" fill="#f6f8fb" stroke="#ccd7e4" stroke-width="1.5"/>
+              <rect x="40.0" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="96.3" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="152.6" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="209.0" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="265.3" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="326.7" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="388.2" y="50.0" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="40.0" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="96.3" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="152.6" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="209.0" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="265.3" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="326.7" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="388.2" y="101.2" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="40.0" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="96.3" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="152.6" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="209.0" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="265.3" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="326.7" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="388.2" y="157.5" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="40.0" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="96.3" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="152.6" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="209.0" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="265.3" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="326.7" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <rect x="388.2" y="213.8" width="81.9" height="81.9" fill="rgba(217,128,38,0.16)" stroke="#d98026" stroke-width="1"/>
+              <text class="nt" x="520" y="76">切法：固定大小的块叠放起来盖住画布</text>
+              <text class="ns" x="520" y="104">每块 256 × 256 像素，也就是 16 × 16 个 latent 格</text>
+              <text class="nt" x="520" y="136">块数：满足「盖住画布，且相邻重叠不少于 64 像素」的最少块数</text>
+              <text class="ns" x="520" y="164">高 768 像素：4 块，重叠 96 / 80 / 80 像素</text>
+              <text class="ns" x="520" y="186">宽 1344 像素：7 块，重叠 80 / 80 / 80 / 80 / 64 / 64 像素</text>
+              <text class="nt" x="520" y="222">如果均分成 4 × 7，每块会是 12 × 12 个 latent 格</text>
+              <text class="ns" x="520" y="250">实际每块是 16 × 16，相邻块共享 4 到 6 个 latent 格</text>
+              <text class="ns" x="520" y="272">解码后在重叠处线性混合，再裁回原尺寸，用来消除拼接缝</text>
+            </svg>
+          </div>
+          <figcaption>空间分块只影响显存，不影响最终形状。官方发布时分块默认开启，每块独立解码。</figcaption>
+        </figure>
+
+        <h4>为什么是 5n+2 对 17n+5<em>由编码端的三个设定共同决定</em></h4>
+        <figure class="fig">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 244" role="img" aria-label="编码端分段时间映射：每 17 个像素帧一段得到 5 个 latent 帧，尾巴段丢掉最后 3 个，所以 17n+5 帧对应 5n+2 个 latent 帧">
+              <text class="et" x="14" y="82" fill="#b85f14">像素帧</text>
+              <text class="et" x="14" y="138" fill="#2f6fed">latent 帧</text>
+              <text class="et" x="110" y="50" text-anchor="middle" fill="#8794a3">前面补 3 帧</text>
+              <text class="et" x="344" y="50" text-anchor="middle" fill="#b85f14">第 1 段：17 帧</text>
+              <text class="et" x="706" y="50" text-anchor="middle" fill="#b85f14">第 2 段：17 帧</text>
+              <text class="et" x="1066" y="50" text-anchor="middle" fill="#b85f14">尾巴：5 个真实帧，再重复补 12 帧</text>
+              <rect x="84" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="103" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="122" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect class="nd video" x="184" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="203" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="222" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="241" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="260" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="279" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="298" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="317" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="336" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="355" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="374" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="393" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="412" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="431" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="450" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="469" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="488" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="546" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="565" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="584" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="603" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="622" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="641" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="660" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="679" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="698" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="717" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="736" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="755" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="774" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="793" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="812" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="831" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="850" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="906" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="925" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="944" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="963" y="64" width="16" height="26" rx="3"/>
+              <rect class="nd video" x="982" y="64" width="16" height="26" rx="3"/>
+              <rect x="1001" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1020" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1039" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1058" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1077" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1096" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1115" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1134" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1153" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1172" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1191" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect x="1210" y="64" width="16" height="26" rx="3" fill="#fbf8f5" stroke="#dccbb8" stroke-dasharray="3 3"/>
+              <rect class="nd text" x="184" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="249" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="314" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="379" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="444" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="546" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="611" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="676" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="741" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="806" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="906" y="120" width="64" height="26" rx="4"/>
+              <rect class="nd text" x="971" y="120" width="64" height="26" rx="4"/>
+              <rect x="1036" y="120" width="64" height="26" rx="4" fill="#f3f5f8" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+              <rect x="1101" y="120" width="64" height="26" rx="4" fill="#f3f5f8" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+              <rect x="1166" y="120" width="64" height="26" rx="4" fill="#f3f5f8" stroke="#cbd5e1" stroke-dasharray="4 3"/>
+              <path class="eg base" d="M344,92 V114" marker-end="url(#ar)"/>
+              <path class="eg base" d="M706,92 V114" marker-end="url(#ar)"/>
+              <path class="eg base" d="M1066,92 V114" marker-end="url(#ar)"/>
+              <text class="ns" x="344" y="166" text-anchor="middle">5 个 latent 帧</text>
+              <text class="ns" x="706" y="166" text-anchor="middle">5 个 latent 帧</text>
+              <text class="ns" x="1066" y="166" text-anchor="middle">5 个，丢掉末尾 3 个，剩 2 个</text>
+              <text class="nt" x="640" y="208" text-anchor="middle">latent 帧数 = 5 × (n 个完整段 + 1 个尾巴段) − 3 = 5n + 2，对应像素帧数 17n + 5</text>
+              <text class="ns" x="640" y="230" text-anchor="middle" fill="#8794a3">例：243 帧 = 17 × 14 + 5，对应 72 = 5 × 14 + 2 个 latent 帧</text>
+            </svg>
+          </div>
+          <figcaption>编码端的时间分块。17 帧一段，每段得到 5 个 latent 帧；尾巴段补齐后同样得到 5 个，其中最后 3 个只对应重复出来的帧，被丢掉。</figcaption>
+        </figure>
+        <ol class="notes">
+          <li><b>切成 17 帧一段</b>：视频沿时间切成连续的窗口，互不重叠。不足 17 帧的尾巴，重复最后一帧补齐。17 是配置项 <code>clip_length</code>。</li>
+          <li><b>每段得到 5 个 latent 帧</b>：17 不是 4 的倍数，先在前面补 3 帧，凑成 20 = 5 × 4，再按时间压缩 4 倍。补的 3 帧来自 <code>(−17) mod 4 = 3</code>。</li>
+          <li><b>数段数</b>：像素帧数为 17n + 5 时，有 n 个完整段和 1 个只有 5 个真实帧的尾巴段，共 n + 1 段，得到 5(n + 1) 个 latent 帧。</li>
+          <li><b>丢掉末尾 3 个</b>：尾巴段里只有 5 个真实帧，后面的帧都是重复的，对应的最后 3 个 latent 帧没有信息量，被丢掉（配置项 <code>token_drop = 3</code>）。于是得到 5n + 2。</li>
+        </ol>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>像素帧数</th><th>段数</th><th>丢帧前的 latent 帧数</th><th>丢 3 个之后</th></tr></thead>
+            <tbody>
+              <tr><td class="s">5 = 17 × 0 + 5</td><td>1</td><td>5</td><td class="s">2</td></tr>
+              <tr><td class="s">22 = 17 × 1 + 5</td><td>2</td><td>10</td><td class="s">7</td></tr>
+              <tr><td class="s">243 = 17 × 14 + 5</td><td>15</td><td>75</td><td class="s">72</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>解码是逆过程</b>：72 个 latent 帧补回 3 个 token，凑成 15 组；去掉最后一组只作衔接，共 14 块；每块 5 个 latent 帧解出 20 帧，去掉 3 帧补帧，得到 17 帧。</li>
+          <li><b>名义 4 倍，实际 3.375 倍</b>：243 ÷ 72 约等于 3.375。4 是各级卷积步长的乘积；由于分段和丢帧，平均每个 latent 帧对应的像素帧数不到 4。</li>
+          <li><b>只支持 17n + 5 的帧数</b>：H3 的生成器只产出这种帧数，243 帧对应 n = 14。</li>
+        </ul>
+
+        <h4>哪些数来自配置，哪些是推导出来的</h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数字</th><th>性质</th><th>出处</th></tr></thead>
+            <tbody>
+              <tr><td class="s">24 通道</td><td class="k">超参数</td><td><code>latent_channels</code></td></tr>
+              <tr><td class="s">时间压缩 4 倍</td><td class="k">推导</td><td>6 个层级的时间系数 (1, 2, 2, 1, 1, 1) 相乘</td></tr>
+              <tr><td class="s">空间压缩 16 倍</td><td class="k">推导</td><td>6 个层级的空间系数 (2, 2, 2, 2, 1, 1) 相乘</td></tr>
+              <tr><td class="s">17（每段帧数）</td><td class="k">超参数</td><td><code>clip_length</code></td></tr>
+              <tr><td class="s">3（丢弃的 latent 帧数）</td><td class="k">超参数</td><td><code>token_drop</code></td></tr>
+              <tr><td class="s">3（前面补的帧数）</td><td class="k">推导</td><td>(−17) mod 4</td></tr>
+              <tr><td class="s">5（每段 latent 帧数）</td><td class="k">推导</td><td>17 ÷ 4 向上取整</td></tr>
+              <tr><td class="s">2（上下文）</td><td class="k">推导</td><td>(−3) mod 5</td></tr>
+              <tr><td class="s">5（混合用的重叠帧数）</td><td class="k">推导</td><td>2 × 4 − 3</td></tr>
+              <tr><td class="s">2048、3072、48</td><td class="k">推导</td><td>32 头 × 64 维；3 × 4 × 16 × 16；64 × 0.75</td></tr>
+              <tr><td class="s">36 层、32 头、64 维、4 个 register token</td><td class="k">超参数</td><td><code>decoder_num_layers</code> 等</td></tr>
+              <tr><td class="s">256 / 64（分块尺寸与最小重叠）</td><td class="k">代码默认值</td><td>不在配置文件里，可用 <code>enable_tiling</code> 修改</td></tr>
+              <tr><td class="s">243 帧、72 个 latent 帧</td><td class="k">由时长决定</td><td>243 = 17 × 14 + 5，72 = 5 × 14 + 2</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">16</span>
+        <h3>音频解码详解：从行到波形<em>BigVGAN 七级上采样，一步放大 800 倍</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">音频解码比视频简单：不分块，也没有重叠，一条一维卷积链把 <span data-num="NaHalf">—</span> 步放大成 324000 个采样点。</p>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>#</th><th>操作</th><th>形状</th></tr></thead>
+            <tbody>
+              <tr><td>1</td><td class="k">循环结束时的音频行</td><td class="s" data-shape="aRows">—</td></tr>
+              <tr><td>2</td><td class="k">拆回两个声道</td><td class="s" data-shape="aLat">—</td></tr>
+              <tr><td>3</td><td class="k">32 个通道各自反归一化</td><td>不变</td></tr>
+              <tr><td>4</td><td class="k">dec_in_proj：1 × 1 卷积，32 → 2048</td><td class="s">(2, 2048, 405)</td></tr>
+              <tr><td>5</td><td class="k">BigVGAN 解码器：7 级上采样</td><td class="s">(2, 1, 324000)</td></tr>
+              <tr><td>6</td><td class="k">截断到 −1 到 1</td><td>不变，在解码器内部完成</td></tr>
+              <tr><td>7</td><td class="k">两个声道合成一路立体声</td><td class="s" data-shape="wavOut">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <figure class="fig">
+          <div class="diagram">
+            <svg viewBox="0 0 1280 250" role="img" aria-label="BigVGAN 解码器：7 级转置卷积把长度从 405 放大到 324000，通道从 1024 减少到 8">
+              <text class="et" x="640" y="24" text-anchor="middle" fill="#0b8163">BigVGAN 解码器：7 级转置卷积，长度 405 → 324000（共 800 倍），通道 1024 → 8</text>
+              <rect class="nd core" x="22" y="50.0" width="112" height="150" rx="10"/>
+              <text class="nt" x="78" y="121" text-anchor="middle">405</text>
+              <text class="ns" x="78" y="139" text-anchor="middle">1024 通道</text>
+              <path class="eg audio" d="M138,125 H160" marker-end="url(#arA)"/>
+              <text class="et" x="149" y="110" text-anchor="middle" fill="#0b8163">×5</text>
+              <rect class="nd audio" x="164" y="61.0" width="112" height="128" rx="10"/>
+              <text class="nt" x="220" y="121" text-anchor="middle">2025</text>
+              <text class="ns" x="220" y="139" text-anchor="middle">512 通道</text>
+              <path class="eg audio" d="M280,125 H302" marker-end="url(#arA)"/>
+              <text class="et" x="291" y="110" text-anchor="middle" fill="#0b8163">×5</text>
+              <rect class="nd audio" x="306" y="70.0" width="112" height="110" rx="10"/>
+              <text class="nt" x="362" y="121" text-anchor="middle">10125</text>
+              <text class="ns" x="362" y="139" text-anchor="middle">256 通道</text>
+              <path class="eg audio" d="M422,125 H444" marker-end="url(#arA)"/>
+              <text class="et" x="433" y="110" text-anchor="middle" fill="#0b8163">×2</text>
+              <rect class="nd audio" x="448" y="78.0" width="112" height="94" rx="10"/>
+              <text class="nt" x="504" y="121" text-anchor="middle">20250</text>
+              <text class="ns" x="504" y="139" text-anchor="middle">128 通道</text>
+              <path class="eg audio" d="M564,125 H586" marker-end="url(#arA)"/>
+              <text class="et" x="575" y="110" text-anchor="middle" fill="#0b8163">×2</text>
+              <rect class="nd audio" x="590" y="85.0" width="112" height="80" rx="10"/>
+              <text class="nt" x="646" y="121" text-anchor="middle">40500</text>
+              <text class="ns" x="646" y="139" text-anchor="middle">64 通道</text>
+              <path class="eg audio" d="M706,125 H728" marker-end="url(#arA)"/>
+              <text class="et" x="717" y="110" text-anchor="middle" fill="#0b8163">×2</text>
+              <rect class="nd audio" x="732" y="91.0" width="112" height="68" rx="10"/>
+              <text class="nt" x="788" y="121" text-anchor="middle">81000</text>
+              <text class="ns" x="788" y="139" text-anchor="middle">32 通道</text>
+              <path class="eg audio" d="M848,125 H870" marker-end="url(#arA)"/>
+              <text class="et" x="859" y="110" text-anchor="middle" fill="#0b8163">×2</text>
+              <rect class="nd audio" x="874" y="96.0" width="112" height="58" rx="10"/>
+              <text class="nt" x="930" y="121" text-anchor="middle">162000</text>
+              <text class="ns" x="930" y="139" text-anchor="middle">16 通道</text>
+              <path class="eg audio" d="M990,125 H1012" marker-end="url(#arA)"/>
+              <text class="et" x="1001" y="110" text-anchor="middle" fill="#0b8163">×2</text>
+              <rect class="nd audio" x="1016" y="101.0" width="112" height="48" rx="10"/>
+              <text class="nt" x="1072" y="121" text-anchor="middle">324000</text>
+              <text class="ns" x="1072" y="139" text-anchor="middle">8 通道</text>
+              <path class="eg audio" d="M1132,125 H1154" marker-end="url(#arA)"/>
+              <rect class="nd core" x="1158" y="105.0" width="112" height="40" rx="10"/>
+              <text class="nt" x="1214" y="121" text-anchor="middle">324000</text>
+              <text class="ns" x="1214" y="139" text-anchor="middle">1 通道</text>
+              <text class="ns" x="640" y="232" text-anchor="middle" fill="#8794a3">每一级转置卷积之后接 3 个 AMP 块（卷积核 3 / 7 / 11，膨胀 1 / 3 / 5），三个输出取平均；最后得到 1 通道波形</text>
+            </svg>
+          </div>
+          <figcaption>每一级转置卷积把长度放大、通道减半。最后经抗混叠的 SnakeBeta 激活和 conv_post 得到 1 通道波形，并截断到 −1 到 1。</figcaption>
+        </figure>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>阶段</th><th>操作</th><th>时间长度</th><th>通道</th></tr></thead>
+            <tbody>
+              <tr><td>入口</td><td>conv_pre，卷积核 7</td><td class="s">405</td><td class="s">32 → 1024</td></tr>
+              <tr><td>第 1 级</td><td>转置卷积 × 5，然后 3 个 AMP 块</td><td class="s">2025</td><td class="s">1024 → 512</td></tr>
+              <tr><td>第 2 级</td><td>转置卷积 × 5</td><td class="s">10125</td><td class="s">512 → 256</td></tr>
+              <tr><td>第 3 级</td><td>转置卷积 × 2</td><td class="s">20250</td><td class="s">256 → 128</td></tr>
+              <tr><td>第 4 级</td><td>转置卷积 × 2</td><td class="s">40500</td><td class="s">128 → 64</td></tr>
+              <tr><td>第 5 级</td><td>转置卷积 × 2</td><td class="s">81000</td><td class="s">64 → 32</td></tr>
+              <tr><td>第 6 级</td><td>转置卷积 × 2</td><td class="s">162000</td><td class="s">32 → 16</td></tr>
+              <tr><td>第 7 级</td><td>转置卷积 × 2</td><td class="s">324000</td><td class="s">16 → 8</td></tr>
+              <tr><td>出口</td><td>抗混叠 SnakeBeta 激活，然后 conv_post，卷积核 7</td><td class="s">324000</td><td class="s">8 → 1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <ul class="notes">
+          <li><b>800 的来源</b>：七级的放大倍数 (5, 5, 2, 2, 2, 2, 2) 相乘等于 800，正好是采样率 32000 除以每秒 40 个 latent 步。代码会检查编码端和解码端的乘积是否相等，不相等就报错。</li>
+          <li><b>AMP 块</b>：每个块里有三组卷积，膨胀分别为 1、3、5。每组是「膨胀卷积、激活、卷积、激活、加回输入」，每个卷积前面都有一个抗混叠的 SnakeBeta 激活。抗混叠的做法是先 2 倍插值，激活后再用低通滤波降回原采样率，避免产生混叠。</li>
+          <li><b>哪个数是超参数</b>：32000、编码五级 (2, 4, 4, 5, 5)、解码七级 (5, 5, 2, 2, 2, 2, 2)、32 个通道、2048 的宽度、1024 的起始通道、卷积核 3 / 7 / 11、膨胀 1 / 3 / 5 都写在 <code>audio_vae/config.json</code> 里。800 和每秒 40 步是推导出来的。</li>
+          <li><b>和视频解码的差别</b>：视频靠一个线性层直接输出 4 × 16 × 16 的像素块，并且做空间和时间两种分块；音频靠 7 级转置卷积逐步放大，整段一次解码，不分块。</li>
+        </ul>
+      </div>
+    </details>
+
+    <details class="card" open>
+      <summary>
+        <span class="idx">17</span>
+        <h3>音画对齐与封装：从张量到 mp4<em>时长由同一个数算出，容器裁掉编码器多出的部分</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">解码得到画面 <span data-shape="pixOut">—</span> 和波形 <span data-shape="wavOut">—</span>。两者在模型里共用同一条时间轴，时长也由同一个数算出，所以封装时不需要做同步检测或偏移校正。</p>
+        <div class="derive">
+          <div class="dt">时长是同一个数算出来的</div>
+          <div class="drow"><span class="dl">视频</span><span class="dv"><b><span data-num="frames">—</span> 帧 ÷ 24 fps = <span id="muxDur">10.125</span> 秒</b></span></div>
+          <div class="drow"><span class="dl">音频</span><span class="dv"><b><span id="muxDur2">10.125</span> 秒 × 32000 = <span data-num="sampleCount">—</span> 个采样点</b></span></div>
+          <div class="drow"><span class="dl">关系</span><span class="dv"><b>采样点数 = 帧数 × 32000 ÷ 24 = 帧数 × 4000 ÷ 3</b></span></div>
+          <div class="dnote">24 fps 和 32 kHz 的比例固定是 3 比 4000。243 能被 3 整除，所以采样点数是整数。</div>
+        </div>
+        <h4>声道合并</h4>
+        <p style="margin:0">AudioVAE 只处理单声道，左右两个声道作为两个 batch 项分别解码，得到 (2, 1, 324000)，再交错合并成一路立体声 (1, 2, 324000)。本页的其他地方写成 (2, 324000)，是省略了最前面的 batch 维度。</p>
+        <h4>封装由谁完成</h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>运行方式</th><th>谁来写 mp4</th></tr></thead>
+            <tbody>
+              <tr><td class="k">diffusers 本地推理</td><td>不写文件。它返回视频帧、音频张量和采样率，需要自己封装</td></tr>
+              <tr><td class="k">官方 SGLang 服务</td><td>服务端直接返回 mp4 文件</td></tr>
+              <tr><td class="k">ComfyUI</td><td>保存视频的节点调用 ffmpeg 完成封装</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <pre class="pcode"><code>ffmpeg -framerate 24 -i frames_%04d.png -i soundtrack.wav \
+  -c:v libx264 -preset medium -crf 18 -pix_fmt yuv420p -r 24 \
+  -c:a aac -b:a 192k -ar 32000 -ac 2 \
+  -movflags +faststart -shortest out.mp4</code></pre>
+        <ul class="notes">
+          <li><b>-pix_fmt yuv420p</b>：不指定的话，很多播放器打不开。</li>
+          <li><b>-ar 32000 -ac 2</b>：保持模型输出的采样率和立体声，不要重采样。一旦重采样，音画的比例就不再是精确的 3 比 4000，长视频会累积漂移。</li>
+          <li><b>-shortest</b>：音视频长度不一致时按较短的一路截断。</li>
+        </ul>
+        <h4>官方样例文件的实测结果<em>直接解析仓库里 assets/t2va.mp4 的容器结构</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>项目</th><th>实测值</th></tr></thead>
+            <tbody>
+              <tr><td class="k">容器与编码</td><td>MP4 容器，视频为 H.264，音频为 AAC，由 ffmpeg 的封装库写入</td></tr>
+              <tr><td class="k">视频轨</td><td>243 帧，每帧 1/24 秒，共 10.125 秒</td></tr>
+              <tr><td class="k">音频轨</td><td>325024 个采样点，其中 324000 个是真实音频，另外 1024 个是 AAC 编码器的预热填充</td></tr>
+              <tr><td class="k">编辑列表</td><td>两条轨道的呈现时长都是 10.125 秒；音频轨跳过开头的 1024 个采样点</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="keep">
+          <span class="k">对齐的机制</span>
+          <span>音频在文件里比视频多出 32 毫秒（1024 个采样点），这是 AAC 编码器的固有延迟。容器用编辑列表让播放器跳过这一段，于是音频和视频的呈现时长都是 10.125 秒。<b>对齐靠的是模型让两者时长相等，再加上容器元数据裁掉编码器的延迟</b>，不需要后期处理。</span>
+        </div>
+        <ul class="notes">
+          <li><b>换用其他封装工具时</b>：如果它不写编辑列表，音频开头会多出约 32 毫秒的静音。</li>
+          <li><b>不要用文件时长判断内容长度</b>：样例文件的整体时长是 10.157 秒，比内容的 10.125 秒略长，多出的部分是编码填充。</li>
+        </ul>
+      </div>
+    </details>
+
     <details class="card">
       <summary>
-        <span class="idx">10</span>
+        <span class="idx">18</span>
         <h3>H3-Regenerate-2K：把 768p 结果喂回同一个模型<em>in-context 重生成，非独立超分</em></h3>
         <span class="tag closed">闭源</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -1879,9 +2514,10 @@ vel_audio = <span class="k">audio_proj_out</span>(x).index_select(1, audio_indic
         </ul>
       </div>
     </details>
+
     <details class="card">
       <summary>
-        <span class="idx">11</span>
+        <span class="idx">19</span>
         <h3>三个变体的差异：只改「条件行长什么样」<em>block 权重完全相同（ref2va 用独立分区）</em></h3>
         <span class="tag core">对照</span>
         <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
@@ -2060,6 +2696,66 @@ AudioVAE decoder                (2, 32, T_a) → 立体声波形 @ 32 kHz
         </ul>
       </div>
     </details>
+
+    <details class="card" open id="hyper">
+      <summary>
+        <span class="idx">A4</span>
+        <h3>超参数与推导量速查<em>哪些数写在配置文件里，哪些是由它们算出来的</em></h3>
+        <span class="tag new">本版新增</span>
+        <svg class="chev" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg>
+      </summary>
+      <div class="card-b">
+        <p style="margin:0">页面里的数字分三类。<b>超参数</b>写在模型仓库的配置文件里，改动它们等于换一个模型。<b>推导量</b>由超参数计算得到，代码里用乘积、取模或向上取整得到。<b>算例值</b>由你选择的时长、分辨率决定，会随左侧参数变化。</p>
+        <h4 style="margin-top:0">主干与调度<em>transformer/config.json 与两个 scheduler_config.json</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数字</th><th>性质</th><th>出处</th></tr></thead>
+            <tbody>
+              <tr><td class="s">5376、50 层、56 头 × 128 维、FFN 14336</td><td class="k">超参数</td><td><code>hidden_size</code>、<code>num_layers</code>、<code>num_attention_heads</code>、<code>attention_head_dim</code>、<code>ffn_dim</code></td></tr>
+              <tr><td class="s">7168（注意力宽度）</td><td class="k">推导</td><td>56 × 128</td></tr>
+              <tr><td class="s">96（每个视频行的数）</td><td class="k">推导</td><td>24 通道 × 1 × 2 × 2</td></tr>
+              <tr><td class="s">2688（时间嵌入宽度）</td><td class="k">超参数</td><td><code>time_embed_dim</code></td></tr>
+              <tr><td class="s">96768（每层每步的调制量）</td><td class="k">推导</td><td>6 × 5376 × 3 种模态</td></tr>
+              <tr><td class="s">10752（末段调制量）</td><td class="k">推导</td><td>2 × 5376，不分模态</td></tr>
+              <tr><td class="s">shift 12（视频）、shift 3（音频）</td><td class="k">超参数</td><td>两个 <code>scheduler_config.json</code></td></tr>
+              <tr><td class="s">50 个 σ 点、49 次 forward</td><td class="k">算例值</td><td>点数是左侧的「σ 网格点数」，forward 次数 = 点数 − 1</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>VisualVAE<em>vae/config.json</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数字</th><th>性质</th><th>出处</th></tr></thead>
+            <tbody>
+              <tr><td class="s">24 个 latent 通道</td><td class="k">超参数</td><td><code>latent_channels</code></td></tr>
+              <tr><td class="s">空间 16 倍、时间 4 倍</td><td class="k">推导</td><td>两组逐级系数相乘：(2, 2, 2, 2, 1, 1) 与 (1, 2, 2, 1, 1, 1)</td></tr>
+              <tr><td class="s">17（每段帧数）、3（丢弃的 latent 帧数）</td><td class="k">超参数</td><td><code>clip_length</code>、<code>token_drop</code></td></tr>
+              <tr><td class="s">3（补帧）、5（每段 latent 帧数）、2（上下文）、5（混合帧数）</td><td class="k">推导</td><td>由 17、3、4 算出，见视频解码详解</td></tr>
+              <tr><td class="s">36 层、32 头、64 维、4 个 register token</td><td class="k">超参数</td><td><code>decoder_</code> 开头的各项</td></tr>
+              <tr><td class="s">2048、3072、48</td><td class="k">推导</td><td>32 × 64；3 × 4 × 16 × 16；64 × 0.75</td></tr>
+              <tr><td class="s">256 / 64（分块尺寸与最小重叠）</td><td class="k">代码默认值</td><td>不在配置文件里</td></tr>
+              <tr><td class="s">243 帧、72 个 latent 帧、768 × 1344</td><td class="k">算例值</td><td>由左侧的时长、短边、画幅决定</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <h4>AudioVAE<em>audio_vae/config.json</em></h4>
+        <div class="tbody-wrap">
+          <table class="tbl">
+            <thead><tr><th>数字</th><th>性质</th><th>出处</th></tr></thead>
+            <tbody>
+              <tr><td class="s">32000</td><td class="k">超参数</td><td><code>sampling_rate</code></td></tr>
+              <tr><td class="s">编码 (2, 4, 4, 5, 5)、解码 (5, 5, 2, 2, 2, 2, 2)</td><td class="k">超参数</td><td><code>encoder_rates</code>、<code>decoder_rates</code></td></tr>
+              <tr><td class="s">32 个通道、2048 的主干宽度、1024 的解码起始通道</td><td class="k">超参数</td><td><code>latent_channels</code>、<code>latent_dim</code>、<code>decoder_dim</code></td></tr>
+              <tr><td class="s">卷积核 3 / 7 / 11、膨胀 1 / 3 / 5</td><td class="k">超参数</td><td><code>resblock_kernel_sizes</code>、<code>resblock_dilation_sizes</code></td></tr>
+              <tr><td class="s">800（时间下采样倍数）</td><td class="k">推导</td><td>两组系数的乘积，代码要求两者相等</td></tr>
+              <tr><td class="s">40（每秒 latent 步数）</td><td class="k">推导</td><td>32000 ÷ 800</td></tr>
+              <tr><td class="s">405 步、324000 个采样点</td><td class="k">算例值</td><td>时长 × 40、时长 × 32000</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </details>
+
     <div class="foot">
       <b>口径与来源。</b>结构参数取自 <span class="mono">MiniMaxAI/MiniMax-H3</span> 的 <span class="mono">transformer/config.json</span>（hidden 5376、50 层、56×128、FFN 14336、patch 1×2×2、text 5120、adaln_out 96768、final_adaln_out 10752、video latent 24 / audio latent 32）与模型卡；
       画布解析、<span class="mono">17n+5</span> 帧对齐、<span class="mono">5n+2</span> latent 帧、40 latent/s、打包顺序、逐行时间步、t=0.999 锚点等行为取自官方 Diffusers 的 <span class="mono">MiniMaxH3Transformer3DModel</span> 与 <span class="mono">MiniMaxH3ModularPipeline</span> 实现。
@@ -2387,6 +3083,8 @@ function render(){
   document.getElementById('tFrames').textContent = nf(m.frames);
   document.getElementById('tLatF').textContent = nf(m.Tl);
   document.getElementById('tDur').textContent = m.dur.toFixed(3);
+      const muxDur = document.getElementById('muxDur'); if (muxDur) muxDur.textContent = m.dur.toFixed(3);
+      const muxDur2 = document.getElementById('muxDur2'); if (muxDur2) muxDur2.textContent = m.dur.toFixed(3);
   document.getElementById('tSteps').textContent = state.steps;
   document.getElementById('tEvals').textContent = nf(m.evals);
   renderSigma(m);
@@ -2457,7 +3155,7 @@ function renderLayers(m){
     ['L3', '输出投影', c('core', sh(1, heads, S, hd)) + A + c('core', sh(1, S, d)), fmtSize(sz.x), '拼回 7168，再乘 W_o'],
     ['L3', 'SwiGLU FFN', c('core', sh(1, S, d)) + A + c('core', sh(1, S, 2 * ff)) + A + c('core', sh(1, S, d)), fmtSize(sz.ffn), '28672 = 2 × 14336'],
     ['L4', '输出头 → 速度场', c('core', sh(1, S, d)) + A + c('video', sh(m.Nv, 96)) + ' + ' + c('audio', sh(m.Na, 32)), fmtSize(sz.velv + sz.vela), '两个头 5376→96 / →32；只保留生成行；见 L4 展开', 'figL4head'],
-    ['L4', 'Euler 更新 latent', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)), '形状不变', '只改数值：x ← r·x + (1−r)·x̂₀；共 ' + nf(m.evals) + ' 次'],
+    ['L4', 'Euler 更新 latent', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)), '形状不变', '在行形式 (n_v, 96) 上逐元素更新 x ← r·x + (1−r)·x̂₀，等价于对五维 latent 做同样的运算；共 ' + nf(m.evals) + ' 次'],
     ['L4', 'VisualVAE 解码', c('video', sh(1, 24, m.Tl, m.Hl, m.Wl)) + A + c('video', sh(1, 3, m.frames, m.H, m.W)), fmtSize(sz.pix), '回到像素；可按 tile 并行'],
     ['L4', 'AudioVAE 解码', c('audio', sh(2, CFG.audioChannels, m.Ta)) + A + c('audio', sh(2, m.samples)), fmtSize(sz.wave), '32 kHz 立体声波形'],
     ['L4', '封装 mp4', c('video', '视频帧') + ' + ' + c('audio', '波形') + A + c('out', 'mp4'), '—', 'H.264 24 fps + AAC 立体声']
